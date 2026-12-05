@@ -118,6 +118,18 @@ describe('cells', () => {
     expect(parseDay('yesterday', 'ymd')).toBeUndefined()
   })
 
+  /* 5 Dec: Revolut's crypto export, 57 rows and none read. */
+  test('a month by its name, either side of the day', () => {
+    const noon = (y: number, m: number, d: number) =>
+      new Date(y, m - 1, d, 12).getTime()
+    expect(parseDay('Nov 6, 2026, 7:47:33 PM', 'mdy')).toBe(noon(2026, 11, 6))
+    expect(parseDay('Dec 5, 2026, 5:40:28 PM', 'dmy')).toBe(noon(2026, 12, 5))
+    expect(parseDay('6 November 2026', 'dmy')).toBe(noon(2026, 11, 6))
+    expect(parseDay('Feb 30, 2026', 'mdy')).toBeUndefined()
+    expect(parseClock('Nov 6, 2026, 7:47:33 PM')).toBe('19:47')
+    expect(parseClock('Nov 6, 2026, 12:05:00 AM')).toBe('00:05')
+  })
+
   test('the time beside a date is kept as printed, and only a real one', () => {
     expect(parseClock('2026-10-01 13:20:45')).toBe('13:20')
     expect(parseClock('2020-06-08T07:44:05.588105')).toBe('07:44')
@@ -264,5 +276,39 @@ describe('applyLayout', () => {
       currency: 'EUR',
     })
     expect(r.transactions.map((t) => t.amount)).toEqual([-850, 2140])
+  })
+})
+
+describe('Revolut crypto export', () => {
+  test('its buys and sells are read, its staking rewards left out', () => {
+    const rows = parseCsv(
+      [
+        'Symbol,Type,Quantity,Price,Value,Fees,Date',
+        'ETH,Buy,0.05,"€2,000.00",€100.00,€1.49,"Nov 6, 2026, 7:47:33 PM"',
+        'SOL,Sell,2.5,€50.00,€125.00,€1.49,"Dec 5, 2026, 5:43:52 PM"',
+        'SOL,Staking reward,0.000084,,,,"Nov 2, 2026, 6:44:16 AM"',
+      ].join('\n'),
+    )
+    const r = applyLayout(rows.slice(1), {
+      kind: 'trades',
+      dateColumn: 6,
+      dateOrder: 'mdy',
+      decimal: '.',
+      pendingValues: [],
+      skipValues: [],
+      tickerColumn: 0,
+      typeColumn: 1,
+      buyPrefixes: ['BUY'],
+      sellPrefixes: ['SELL'],
+      splitPrefixes: [],
+      quantityColumn: 2,
+      priceColumn: 3,
+      feeColumn: 5,
+    })
+    expect(r.trades.map((t) => [t.name, t.side, t.shares, t.price])).toEqual([
+      ['ETH', 'buy', 0.05, 2000],
+      ['SOL', 'sell', 2.5, 50],
+    ])
+    expect(r.skipped).toEqual({ 'STAKING REWARD': 1 })
   })
 })

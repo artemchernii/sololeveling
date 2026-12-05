@@ -558,7 +558,7 @@ describe('batchReview and apply', () => {
       accountTail: '3402',
       rows: [
         {
-          ...self(row(12, 4, 'Nebius Group (A)', 163.71)),
+          ...self(row(12, 4, 'Nebius Group (A)', 150.25)),
           raw: 'Nebius Group (A) 4 Dec • Sell Order',
         },
       ],
@@ -569,7 +569,7 @@ describe('batchReview and apply', () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers)
     const logs = await t.run((ctx) => ctx.db.query('logs').collect())
     expect(logs.map((l) => [l.kind, l.value, l.accountId])).toEqual([
-      ['move', 163.71, act],
+      ['move', 150.25, act],
     ])
   })
 

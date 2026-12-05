@@ -112,12 +112,34 @@ export type DateOrder = 'ymd' | 'dmy' | 'mdy'
     printed — kept as words, not folded into the date: the server reads in
     UTC, and a 23:30 payment must not move to the next day (5 Oct). */
 export function parseClock(cell: string): string | undefined {
-  const m = /(?:^|[ T])(\d{1,2}):(\d{2})(?::\d{2})?(?:\.\d+)?\s*$/.exec(
-    cell.trim(),
-  )
+  const m =
+    /(?:^|[ T])(\d{1,2}):(\d{2})(?::\d{2})?(?:\.\d+)?\s*([AP]M)?\s*$/i.exec(
+      cell.trim(),
+    )
   if (!m || +m[1] > 23 || +m[2] > 59) return undefined
-  return `${m[1].padStart(2, '0')}:${m[2]}`
+  /* "7:47:33 PM" (Revolut's crypto export) is 19:47. */
+  const pm = (m[3] as string | undefined)?.toUpperCase() === 'PM'
+  const h = m[3] ? (+m[1] % 12) + (pm ? 12 : 0) : +m[1]
+  return `${String(h).padStart(2, '0')}:${m[2]}`
 }
+
+const MONTHS = [
+  'jan',
+  'feb',
+  'mar',
+  'apr',
+  'may',
+  'jun',
+  'jul',
+  'aug',
+  'sep',
+  'oct',
+  'nov',
+  'dec',
+]
+const NAME = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?'
+const MONTH_DAY = new RegExp(`^${NAME}\\s+(\\d{1,2}),?\\s+(\\d{4})\\b`, 'i')
+const DAY_MONTH = new RegExp(`^(\\d{1,2})\\s+${NAME},?\\s+(\\d{4})\\b`, 'i')
 
 export function parseDay(cell: string, order: DateOrder): number | undefined {
   const s = cell.trim()
@@ -127,6 +149,17 @@ export function parseDay(cell: string, order: DateOrder): number | undefined {
     y = +iso[1]
     m = +iso[2]
     d = +iso[3]
+  } else if (MONTH_DAY.test(s) || DAY_MONTH.test(s)) {
+    /* A month by its name, whatever the order: Revolut's crypto export
+       prints "Nov 6, 2026, 7:47:33 PM" (5 Dec: 57 rows, none read). */
+    const md = MONTH_DAY.exec(s)
+    const dm = DAY_MONTH.exec(s)
+    const [mon, day, year] = md
+      ? [md[1], md[2], md[3]]
+      : [dm![2], dm![1], dm![3]]
+    m = MONTHS.indexOf(mon.slice(0, 3).toLowerCase()) + 1
+    d = +day
+    y = +year
   } else {
     const parts = /^(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})/.exec(s)
     if (!parts) return undefined

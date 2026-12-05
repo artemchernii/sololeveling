@@ -1,3 +1,4 @@
+import { brokerOrder } from '../../src/lib/brokerOrder'
 import {
   DAY_MS,
   HISTORY_ROWS,
@@ -322,7 +323,15 @@ export async function gatherBatch(
           adds.push(row.occurredAt)
           ledger.push({ occurredAt: row.occurredAt, amount: row.amount })
         }
-        if (row.kind === 'move' && !dup && !leftOut && !transfer) {
+        /* A broker's order moves money inside its own account: no
+           other side to pair or to ask about (5 Dec, a Nebius sale). */
+        if (
+          row.kind === 'move' &&
+          !dup &&
+          !leftOut &&
+          !transfer &&
+          !brokerOrder(row.raw)
+        ) {
           const key = `${i._id}:${row.index}`
           const answer = answered.get(key)
           own.push({

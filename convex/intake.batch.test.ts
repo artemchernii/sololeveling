@@ -548,6 +548,31 @@ describe('batchReview and apply', () => {
     ])
   })
 
+  test('a sell order on a broker cash list is not asked about', async () => {
+    const { t, me } = await setup()
+    const { act } = await accountsOf(me)
+    const batchId = await emptyBatch(t)
+    await readFile(t, batchId, {
+      name: 'tr.png',
+      institution: 'ActivoBank',
+      accountTail: '3402',
+      rows: [
+        {
+          ...self(row(12, 4, 'Nebius Group (A)', 163.71)),
+          raw: 'Nebius Group (A) 4 Dec • Sell Order',
+        },
+      ],
+    })
+    const r = await me.query(api.intake.batchReview, { batchId })
+    expect(r.asks).toEqual([])
+    await me.mutation(api.intake.applyBatch, { batchId, dayStart: day(12, 5) })
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    const logs = await t.run((ctx) => ctx.db.query('logs').collect())
+    expect(logs.map((l) => [l.kind, l.value, l.accountId])).toEqual([
+      ['move', 163.71, act],
+    ])
+  })
+
   test('a left-out account keeps waiting; the batch opens again', async () => {
     const { t, me } = await setup()
     const { bpi } = await accountsOf(me)

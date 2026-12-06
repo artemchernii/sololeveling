@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
 
-import { parseCsv } from './csv'
-import { findDuplicates } from './intake'
-import { readTrCsv, trColumns } from './trCsv'
+import { parseCsv } from '../csv'
+import { findDuplicates } from '../intake'
+import { readTrCsv, trColumns } from './tradeRepublic'
 
 /* Rows of his Trade Republic export of 21 Nov (names and ids left out). */
 const FILE = `"datetime","date","account_type","category","type","asset_class","name","symbol","shares","price","amount","fee","tax","currency","original_amount","original_currency","fx_rate","description","transaction_id","counterparty_name","counterparty_iban","payment_reference","mcc_code"

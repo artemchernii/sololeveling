@@ -7,7 +7,7 @@ import { fileTrade, fileTrades } from './fileTrades'
 import { findFor } from './recurring'
 import { leftKey, notSaved } from './sharesCheck'
 import { euroRateAt } from './money'
-import { TR_CSV_READER } from '../src/lib/trCsv'
+import { isCodeReader } from '../src/lib/readers'
 import { inStatement, tradedAs, tradedInstruments } from './holdingsKnown'
 import { holdingsTotal } from '../src/lib/holdingsTotal'
 import { internal } from './_generated/api'
@@ -313,7 +313,8 @@ async function beginIntake(
             (i.status === 'ready' || i.status === 'done') &&
             i.kind !== undefined &&
             i.reader === READER_VERSION &&
-            i.model !== TR_CSV_READER &&
+            /* A code reader reads again: a fix to it reaches the next drop. */
+            !isCodeReader(i.model) &&
             /* Read before a statement's orders were split out as
                trades (27 Sep): read it again, once. */
             !hasTradeRows(i.transactions ?? []),

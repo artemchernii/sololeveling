@@ -1,5 +1,5 @@
-import { parseClock, parseDay } from './csv'
-import type { ReadTrade, ReadTransaction } from './intake'
+import { parseClock, parseDay } from '../csv'
+import type { ReadTrade, ReadTransaction } from '../intake'
 
 /* Trade Republic's "Transaction export" CSV (21 Nov, his file of 1 Sep –
    12 Nov). One file holds both the money rows (CASH: dividends, top-ups)

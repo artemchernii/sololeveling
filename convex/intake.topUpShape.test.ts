@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api } from './_generated/api'
 import schema from './schema'
 import { parseCsv } from '../src/lib/csv'
-import { readTrCsv } from '../src/lib/trCsv'
+import { readTrCsv } from '../src/lib/readers/tradeRepublic'
 
 const modules = import.meta.glob('./**/*.ts')
 

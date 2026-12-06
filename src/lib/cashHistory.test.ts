@@ -300,3 +300,30 @@ describe('balanceChecks', () => {
     expect(d.pendingPart).toBe(null)
   })
 })
+
+describe('a balance and the next one each side of a booking', () => {
+  /* 6 Dec, made-up amounts: two card payments of day 4 the bank booked
+     after its next balance — "+10.00 no row" then "−10.00 no row". */
+  test('a gap and the same gap back within days add up: none is shown', () => {
+    const checks = balanceChecks(
+      [
+        { at: day(3), value: 100 },
+        { at: day(4) + D * 0.375, value: 100 },
+        { at: day(5) + D * 0.8, value: 90 },
+      ],
+      [{ at: day(3) + D * 0.5, cents: -1000, fromFile: false }],
+    )
+    expect(checks.map((c) => c.missing)).toEqual([0, 0])
+  })
+
+  test('a lone gap still shows', () => {
+    const checks = balanceChecks(
+      [
+        { at: day(3), value: 100 },
+        { at: day(4), value: 90 },
+      ],
+      [],
+    )
+    expect(checks.map((c) => c.missing)).toEqual([-10])
+  })
+})

@@ -158,6 +158,24 @@ export function balanceChecks(
       pendingPart: r.pendingTo === null ? null : r.pendingTo / 100,
     })
   }
+  /* Money the bank booked on the other side of a balance than the rows'
+     day says (6 Dec: two card payments in the morning balance of their
+     day, the rows dated at noon): a gap and the
+     same gap back within BOOKED_LATER_MS are one thing, and add up. */
+  for (let i = 0; i < checks.length; i++) {
+    const a = checks[i]
+    if (a.missing === 0) continue
+    const j = checks.findIndex(
+      (b, k) =>
+        k > i &&
+        b.missing !== 0 &&
+        Math.round((a.missing + b.missing) * 100) === 0 &&
+        b.to - a.to <= BOOKED_LATER_MS,
+    )
+    if (j < 0) continue
+    checks[i] = { ...a, missing: 0 }
+    checks[j] = { ...checks[j], missing: 0 }
+  }
   return checks
 }
 

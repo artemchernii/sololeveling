@@ -1,7 +1,8 @@
 import { hasBrokerCash } from './accounts'
+import { brokerOrder } from '../src/lib/brokerOrder'
 import { costPrice } from '../src/lib/tradeCost'
 import type { QueryCtx } from './_generated/server'
-import type { Doc } from './_generated/dataModel'
+import type { Doc, Id } from './_generated/dataModel'
 
 /* A statement's own orders, for the sum check in rowBalance.ts. Split
    from it on 21 Nov, when it passed 500 lines. */
@@ -48,6 +49,7 @@ export async function tradeRows(
     )
     .take(200)
   const claimed = new Set<string>()
+  const paid = await orderLogs(ctx, ownerId, account._id, from)
   return mine.flatMap((t) => {
     const twin = stored.find(
       (x) =>
@@ -61,6 +63,7 @@ export async function tradeRows(
       return []
     }
     const worth = cents(t.shares * costPrice(t))
+    if (orderCash(paid, claimed, t.occurredAt, worth / 100)) return []
     return [
       {
         at: t.occurredAt,
@@ -72,3 +75,45 @@ export async function tradeRows(
 }
 
 export type FileTrade = NonNullable<Doc<'intakes'>['trades']>[number]
+
+/** A broker's cash list already saved an order's money (6 Dec: Trade
+    Republic's "Nebius Group (A) 4 Dec • Sell Order", €163.71, kept as
+    money in; the statement then brought the same sale as a trade, and the
+    check counted €163.71 twice). Those rows, for `orderCash`. */
+export async function orderLogs(
+  ctx: QueryCtx,
+  ownerId: string,
+  accountId: Id<'accounts'>,
+  from: number,
+): Promise<Array<Doc<'logs'>>> {
+  const rows = await ctx.db
+    .query('logs')
+    .withIndex('by_owner_account_time', (q) =>
+      q
+        .eq('ownerId', ownerId)
+        .eq('accountId', accountId)
+        .gt('occurredAt', from - 3 * DAY),
+    )
+    .take(500)
+  return rows.filter(
+    (l) => l.kind === 'move' && brokerOrder(l.meta?.raw ?? l.text ?? ''),
+  )
+}
+
+/** The saved row that is this order's money: within two days, the same
+    euros to a cent or 1% (a fee may sit in one of them). Claimed once. */
+export function orderCash(
+  logs: ReadonlyArray<Doc<'logs'>>,
+  claimed: Set<string>,
+  at: number,
+  euros: number,
+): Doc<'logs'> | undefined {
+  const hit = logs.find(
+    (l) =>
+      !claimed.has(l._id) &&
+      Math.abs(l.occurredAt - at) <= 2 * DAY + 3_600_000 &&
+      Math.abs((l.value ?? 0) - euros) <= Math.max(0.01, euros * 0.01),
+  )
+  if (hit) claimed.add(hit._id)
+  return hit
+}

@@ -1,4 +1,5 @@
 import { TR_INSTITUTION } from '../../src/lib/trCsv'
+import { orderCash, orderLogs } from '../orderRows'
 import { DAY_MS, MAX_TRADES, keepUntil, sourceOf } from './shared'
 import { learnTails, openSide } from './review'
 import { costPrice } from '../../src/lib/tradeCost'
@@ -408,6 +409,16 @@ export async function writeTrades(
     }
     return list
   }
+  /* An order whose money a cash list saved already moves no cash again. */
+  const paid = noCash
+    ? []
+    : await orderLogs(
+        ctx,
+        ownerId,
+        account._id,
+        rows.at(0)?.trade.occurredAt ?? 0,
+      )
+  const paidClaimed = new Set<string>()
   for (const { index, trade: t, candidate: c } of rows) {
     if (seen.has(index)) continue
     seen.add(index)
@@ -482,7 +493,13 @@ export async function writeTrades(
       ...(t.side === 'reward' ? { reward: true } : {}),
       ...(t.side === 'split' ? { split: true } : {}),
       /* Revolut's crypto money is on its bank statement already. */
-      ...(t.crypto || noCash ? { noCash: true } : {}),
+      ...(t.crypto ||
+      noCash ||
+      (!free &&
+        orderCash(paid, paidClaimed, t.occurredAt, shares * priceEur) !==
+          undefined)
+        ? { noCash: true }
+        : {}),
     })
     written++
     touched.push({ accountId: account._id, instrumentId })

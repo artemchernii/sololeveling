@@ -750,6 +750,7 @@ function lineWords(text: string): Set<string> {
 }
 
 const DAY = 86_400_000
+const letters = (text: string) => plain(text).replace(/[^a-z]/g, '')
 
 /**
  * The row already in his history this one repeats — same amount to the
@@ -787,12 +788,24 @@ export function findDuplicates(
        bank's own line, shared, says it is the same. */
     const words = lineWords(`${r.merchant} ${r.raw ?? ''}`)
     for (const [i, e] of existing.entries()) {
-      if (Math.abs(e.amount - r.amount) > 0.005) continue
       const shared = [...lineWords(`${e.merchant} ${e.raw ?? ''}`)].filter(
         (w) => words.has(w),
       ).length
-      if (merchantKey(e.merchant) !== key && shared === 0) continue
       const gap = Math.abs(e.occurredAt - r.occurredAt)
+      /* A top-up printed with its card fee on one statement and without
+         on the next (6 Dec: "Apple Pay Top up" at 505.20, then "Apple Pay
+         top-up" at 500 — saved twice): money in, the same name letter
+         for letter, the same day, 2% apart at most. The other way, a
+         file's sent-and-fee pair, is topUpShape's (review.ts). */
+      const feeApart =
+        r.amount > 0 &&
+        e.amount > r.amount &&
+        letters(e.merchant) === letters(r.merchant) &&
+        gap <= DAY + 3_600_000 &&
+        Math.abs(e.amount - r.amount) <=
+          Math.max(e.amount, r.amount) * 0.02 + 0.005
+      if (Math.abs(e.amount - r.amount) > 0.005 && !feeApart) continue
+      if (merchantKey(e.merchant) !== key && shared === 0) continue
       /* A statement can date a row by its value day, the app by the day it
          moved — Est Servico on 9 Sep here, 14 Sep there (3 Oct). The
          bank's own line, closely shared, stretches the window to a week. */

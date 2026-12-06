@@ -64,6 +64,27 @@ describe('findDuplicates', () => {
     ]
     expect(findDuplicates(screenshot, statement)).toEqual([0, 1, 2, 3])
   })
+  test('a top-up with its card fee on one statement and without on the next is one', () => {
+    const saved = [
+      { occurredAt: at(11, 6), amount: 202.02, merchant: 'Apple Pay Top up' },
+    ]
+    expect(
+      findDuplicates(
+        [{ occurredAt: at(11, 6), amount: 200, merchant: 'Apple Pay top-up' }],
+        saved,
+      ),
+    ).toEqual([0])
+    /* Spending is never matched off by cents, nor a day later. */
+    expect(
+      findDuplicates(
+        [
+          { occurredAt: at(11, 6), amount: -200, merchant: 'Apple Pay top-up' },
+          { occurredAt: at(11, 9), amount: 200, merchant: 'Apple Pay top-up' },
+        ],
+        [...saved, { ...saved[0], amount: -202.02 }],
+      ),
+    ).toEqual([null, null])
+  })
   test('two real lunches of the same price stay two', () => {
     const two = [
       { occurredAt: at(9, 24), amount: -6.7, merchant: 'Bnp Toc' },

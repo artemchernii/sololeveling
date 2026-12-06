@@ -338,6 +338,10 @@ async function beginIntake(
       historyTrades: before.historyTrades,
       historyTickers: before.historyTickers,
       historyFound: before.historyFound,
+      /* Its share sums too, or the drop has nothing to check against the
+         account (6 Dec: a third drop of his Trading 212 files showed 702
+         trades and no check). */
+      historyShares: before.historyShares,
     })
     if (before.historyTrades !== undefined) {
       const rows = await ctx.db

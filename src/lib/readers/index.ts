@@ -18,7 +18,13 @@ import { readTrading212, T212_INSTITUTION } from './trading212'
 
 export type KnownCsv =
   | { source: 'trade-republic'; reading: TrCsvReading }
-  | { source: 'csv'; institution: string; reading: CsvReading }
+  | {
+      source: 'csv'
+      institution: string
+      reading: CsvReading
+      /** A broker's whole trade history: checked by its shares. */
+      history: boolean
+    }
 
 /** A CSV from one of his banks, read by its own reader; else null. */
 export function readKnownCsv(
@@ -43,7 +49,12 @@ export function readKnownCsv(
   if (reading === null) return null
   const institution =
     found.institution === 'trading-212' ? T212_INSTITUTION : REVOLUT_INSTITUTION
-  return { source: 'csv', institution, reading }
+  return {
+    source: 'csv',
+    institution,
+    reading,
+    history: found.institution === 'trading-212',
+  }
 }
 
 /* The name a code reader signs its reading with ("Trade Republic’s own
@@ -55,3 +66,29 @@ export const codeReaderName = (institution: string) => `${institution}${OWN}`
 /** A reading made in code: never reused for a re-drop. */
 export const isCodeReader = (model: string | undefined) =>
   model?.endsWith(OWN) ?? false
+
+/** Rows a short trade list keeps in its own intake row. */
+export const TRADES_INLINE = 300
+
+/**
+ * A trade file read as a history — kept row by row, checked company by
+ * company against the account's shares — or as a short list. A Trading
+ * 212 history is always a history (6 Dec: his 2026 file read 281 trades
+ * and no split, went to the short list, and his 2025 file was checked
+ * alone against the account). Coins stay in the list: a history row has
+ * no place for a coin's fee.
+ */
+export function keptAsHistory(
+  reading: {
+    trades: ReadonlyArray<{ crypto?: boolean }>
+    splits: ReadonlyArray<unknown>
+  },
+  history: boolean,
+): boolean {
+  if (reading.trades.some((t) => t.crypto)) return false
+  return (
+    history ||
+    reading.trades.length > TRADES_INLINE ||
+    reading.splits.length > 0
+  )
+}

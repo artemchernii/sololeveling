@@ -10,7 +10,11 @@ import type { Id } from '../_generated/dataModel'
 import { backfillRates } from '../market'
 import { TICKER, Tickers } from './tickers'
 import { finishTrCsv } from './trCsv'
-import { codeReaderName, readKnownCsv } from '../../src/lib/readers'
+import {
+  codeReaderName,
+  keptAsHistory,
+  readKnownCsv,
+} from '../../src/lib/readers'
 import { metalHoldings, metalTicker, metalsTitle } from '../../src/lib/metals'
 import {
   INTAKE_MODEL,
@@ -55,7 +59,6 @@ import type { Candidate } from '../../src/lib/market'
    the confirms do that. Same key as the Vault: ANTHROPIC_API_KEY. */
 
 /** Rows in one intake row; a longer trade history goes to intakeTrades. */
-const TRADES_INLINE = 300
 const MAX_TRANSACTIONS = 2000
 const FLUSH_MS = 1200
 const BATCH = 400
@@ -482,6 +485,7 @@ async function readCsv(
     institution?: string
     accountTail?: string
     reading: CsvReading
+    history?: boolean
   }> = []
 
   for (const [i, file] of job.files.entries()) {
@@ -521,7 +525,11 @@ async function readCsv(
             : `No transactions were found in ${name}.`,
           false,
         )
-      readings.push({ institution: known.institution, reading: r })
+      readings.push({
+        institution: known.institution,
+        reading: r,
+        history: known.history,
+      })
       continue
     }
     allCode = false
@@ -711,8 +719,8 @@ async function readCsv(
 
   /* Trades. A short list goes through the usual check, each name matched
      to a ticker; a whole history (his: 3,595 trades since 2020) is kept
-     row by row for its own review. Coins stay in the list: a history row
-     has no place for a coin's fee (Revolut's crypto CSV, 6 Dec). */
+     row by row for its own review, checked by its shares — a Trading 212
+     history always (src/lib/readers keptAsHistory). */
   const coins = merged.trades.some((t) => t.crypto)
   if (coins && merged.trades.length > MAX_TRANSACTIONS)
     throw new ReadFailure(
@@ -720,8 +728,10 @@ async function readCsv(
       false,
     )
   if (
-    (coins || merged.trades.length <= TRADES_INLINE) &&
-    merged.splits.length === 0
+    !keptAsHistory(
+      merged,
+      readings.some((r) => r.history),
+    )
   ) {
     await ctx.runMutation(internal.intake.progress, {
       intakeId,

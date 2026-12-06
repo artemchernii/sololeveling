@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { codeReaderName, isCodeReader, readKnownCsv } from '.'
+import { codeReaderName, isCodeReader, keptAsHistory, readKnownCsv } from '.'
 import { TR_CSV_READER } from './tradeRepublic'
 
 const T212 =
@@ -55,5 +55,29 @@ describe('a known CSV goes to its own reader', () => {
     expect(isCodeReader('Claude Haiku 5.5')).toBe(false)
     expect(isCodeReader('its remembered columns')).toBe(false)
     expect(isCodeReader(undefined)).toBe(false)
+  })
+})
+
+describe('a trade file kept as a history, with its shares check', () => {
+  const reading = (trades: number, splits = 0) => ({
+    trades: Array.from({ length: trades }, () => ({ crypto: false })),
+    splits: Array.from({ length: splits }, () => ({})),
+  })
+  /* 6 Dec: his 2026 Trading 212 file read 281 trades and no split (the
+     reverse split left out), went to the short list, and its 2025 file
+     was checked alone against the account — 492 to save. */
+  test('a Trading 212 history is a history however short', () => {
+    expect(keptAsHistory(reading(281), true)).toBe(true)
+    expect(keptAsHistory(reading(3), true)).toBe(true)
+  })
+  test('another file: a long list or a split', () => {
+    expect(keptAsHistory(reading(14), false)).toBe(false)
+    expect(keptAsHistory(reading(301), false)).toBe(true)
+    expect(keptAsHistory(reading(14, 1), false)).toBe(true)
+  })
+  test('coins stay in the list', () => {
+    expect(
+      keptAsHistory({ trades: [{ crypto: true }], splits: [] }, false),
+    ).toBe(false)
   })
 })

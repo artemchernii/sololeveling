@@ -62,6 +62,9 @@ test('a drop is taken back: its trades only, nothing else', async () => {
   )
   const left = await t.run((ctx) => ctx.db.query('trades').collect())
   expect(left.map((x) => x.importId ?? null)).toEqual([b, null])
+  /* The position's ledger holds the two left, not four. */
+  const ledger = await t.run((ctx) => ctx.db.query('ledgers').collect())
+  expect(ledger.flatMap((l) => l.shares)).toHaveLength(2)
 })
 
 test('a fraction of a share to six places marks one trade', () => {

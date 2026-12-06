@@ -1,6 +1,7 @@
 import { v } from 'convex/values'
 
 import { internalMutation } from './_generated/server'
+import { slotsOf, syncLedgers } from './ledgers'
 
 /* A drop's trades taken back (6 Dec): his two Trading 212 files went in
    with pound and dollar prices saved as euros, and 687 trades beside the
@@ -23,11 +24,12 @@ export const run = internalMutation({
           q.eq('ownerId', intake.ownerId).eq('accountId', accountId),
         )
         .collect()
-      for (const t of rows)
-        if (t.importId === intakeId) {
-          await ctx.db.delete(t._id)
-          removed++
-        }
+      const gone = rows.filter((t) => t.importId === intakeId)
+      for (const t of gone) await ctx.db.delete(t._id)
+      /* The positions read their ledger, not the trades (6 Dec: the 687
+         were gone and his holdings still read double). */
+      await syncLedgers(ctx, intake.ownerId, slotsOf(gone))
+      removed += gone.length
     }
     return { removed }
   },

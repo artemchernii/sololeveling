@@ -42,6 +42,16 @@ show steps", 7 Dec). Each step opens by itself after the one before.
    - Doubled holdings are caught here, before the write.
 4. **Save.** "saving…", then the landed card, as today.
 
+## Part B as built (6 Dec)
+
+The check runs as the save ends, on the rows really written, not on a
+guess before: a company whose file matched the account (`SAME` on
+CHECK) but whose saved trades then add up to other shares is taken back
+— this drop's rows of it only — and SAVED shows `N not saved` with
+AFTER SAVE · IN THE ACCOUNT and `NOT SAVED` (`convex/files/doubles.ts`,
+`finishBatch`). Cash: the was · out · in · now check before save, as
+before.
+
 ## Recipes (from his drops on dev, 6 Dec)
 
 | Source         | File          | Reader           | Check                                       |

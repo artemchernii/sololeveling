@@ -348,7 +348,13 @@ export const sheetGap = mutation({
    e2e.readHistory (20 Apple and 5 Microsoft once its rows are summed):
    `same` as the file, or one Microsoft share more than the file has. */
 export const sharesScreen = mutation({
-  args: { as: v.union(v.literal('same'), v.literal('fewer')) },
+  args: {
+    as: v.union(v.literal('same'), v.literal('fewer')),
+    /* Apple's 20 already saved by an older sync (6 Dec): the history's
+       Apple goes in again beside them, and the check after save takes it
+       back. */
+    saved: v.optional(v.boolean()),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const ownerId = await requireUser(ctx)
@@ -388,6 +394,17 @@ export const sharesScreen = mutation({
         shares,
         asOf: Date.now(),
       })
+      if (args.saved && symbol === 'AAPL')
+        await ctx.db.insert('trades', {
+          ownerId,
+          accountId: revolut._id,
+          instrumentId,
+          side: 'buy',
+          shares,
+          priceEur: 100,
+          occurredAt: Date.now() - 900 * 86_400_000,
+          noCash: true,
+        })
     }
     return null
   },

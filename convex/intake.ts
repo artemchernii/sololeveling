@@ -46,6 +46,7 @@ import {
   mergedHoldings,
 } from './files/batchShape'
 import { MISSING_TEXT, gatherBatch } from './files/batch'
+import { takeBackDoubles } from './files/doubles'
 import { buildReview, learnTails, reviewRow } from './files/review'
 import {
   DAY_MS,
@@ -2303,7 +2304,7 @@ async function applyHistoryChunk(
 async function finishBatch(
   ctx: MutationCtx,
   b: Doc<'batches'>,
-  applied: { intakes: number; rows: number; accounts: number },
+  applied: NonNullable<Doc<'batches'>['applied']>,
 ) {
   let extra = 0
   for (const e of b.extras) {
@@ -2323,13 +2324,43 @@ async function finishBatch(
     })
     extra++
   }
-  const left = (await batchIntakes(ctx, b.ownerId, b._id)).some(
-    (i) => i.status !== 'done',
-  )
+  const all = await batchIntakes(ctx, b.ownerId, b._id)
+  const left = all.some((i) => i.status !== 'done')
+  /* The check after save (6 Dec): a history that would leave a company
+     at other shares than the account's is taken back for it. */
+  const byAccount = []
+  for (const x of applied.byAccount ?? []) {
+    const histories = all.filter(
+      (i) =>
+        i.accountId === x.accountId &&
+        i.status === 'done' &&
+        i.historyTrades !== undefined,
+    )
+    const back = await takeBackDoubles(ctx, b.ownerId, x.accountId, histories)
+    byAccount.push(
+      back.doubled.length === 0
+        ? x
+        : {
+            ...x,
+            doubled: back.doubled,
+            rows: Math.max(0, x.rows - back.removed),
+            ...(x.trades === undefined
+              ? {}
+              : { trades: Math.max(0, x.trades - back.removed) }),
+            ...(x.names === undefined
+              ? {}
+              : { names: x.names.filter((n) => !back.symbols.includes(n)) }),
+          },
+    )
+  }
   await ctx.db.patch(b._id, {
     status: left ? 'open' : 'done',
     extras: [],
-    applied: { ...applied, rows: applied.rows + extra },
+    applied: {
+      ...applied,
+      rows: applied.rows + extra,
+      ...(applied.byAccount ? { byAccount } : {}),
+    },
     appliedAt: Date.now(),
   }) /* Flow (3 Oct): new statements can show a bill coming round — it goes
      onto its day with no question. */

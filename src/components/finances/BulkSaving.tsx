@@ -305,6 +305,7 @@ export function Applied({
       added: x.rows,
       what: addedWords(x),
       files: filesOf(x.accountId),
+      doubled: x.doubled,
     })) ??
     [
       ...new Set(

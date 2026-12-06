@@ -33,6 +33,7 @@ import { notAhead, yearlessToThisYear } from '../../src/lib/noYear'
 import {
   LAYOUT_SCHEMA,
   applyLayout,
+  withCurrency,
   csvTitle,
   layoutPrompt,
   parseLayout,
@@ -546,6 +547,7 @@ async function readCsv(
       layout = parsed.layout
       fresh = true
     }
+    layout = withCurrency(layout, header)
     const reading = applyLayout(body, layout)
     const found =
       reading.transactions.length +

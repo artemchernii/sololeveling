@@ -19,8 +19,9 @@ import { WITHDRAWAL } from './cashOut'
 export const INTAKE_MODEL = 'claude-haiku-5-5'
 /* Bumped whenever what the reader is asked changes: a file read by an
    older reader is read again rather than its reading reused (3 Oct — a
-   reused reading kept "1 100.00" as 100 after the prompt was fixed). */
-export const READER_VERSION = 12
+   reused reading kept "1 100.00" as 100 after the prompt was fixed; 6 Dec
+   — a CSV's prices read as euros needs reading again with its currency). */
+export const READER_VERSION = 13
 export const INTAKE_MODEL_NAME = 'Claude Haiku 5.5'
 export const MAX_INTAKE_FILES = 6
 /* UPDATE ALL (3 Oct): a year of four banks' monthly statements. */

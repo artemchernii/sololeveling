@@ -329,6 +329,11 @@ export const SAME_LOOK_MS = 20 * 3_600_000
  * orders a broker's cash statement printed as rows. One already stored
  * from another file is skipped, so overlapping statements add nothing.
  */
+/** Shares with more than three decimals: no two trades share them by
+    chance. */
+export const fractional = (shares: number): boolean =>
+  Math.abs(shares * 1000 - Math.round(shares * 1000)) > 1e-6
+
 export async function writeTrades(
   ctx: MutationCtx,
   ownerId: string,
@@ -451,7 +456,11 @@ export async function writeTrades(
         x.accountId === account._id &&
         (x.reward ? 'reward' : x.split ? 'split' : x.side) === t.side &&
         Math.abs(x.shares - shares) < 1e-6 &&
-        Math.abs(x.priceEur - priceEur) <= priceEur * 0.05 + 0.01 &&
+        /* A fraction of a share to six places is that trade's own mark:
+           the price may be in another money or carry its fee (6 Dec:
+           Trading 212's file and its sync, €30.80 against £25.71). */
+        (fractional(shares) ||
+          Math.abs(x.priceEur - priceEur) <= priceEur * 0.05 + 0.01) &&
         Math.abs(x.occurredAt - t.occurredAt) <= 2 * DAY_MS + 3_600_000,
     )
     if (twin) {

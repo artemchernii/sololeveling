@@ -176,17 +176,19 @@ export function Portfolio({ position }: { position?: string }) {
                 type="button"
                 aria-pressed={filter === a._id}
                 onClick={() => setFilter(filter === a._id ? 'all' : a._id)}
-                className={`glass motion-press flex flex-col gap-3 rounded-[20px] p-4 text-left ring-1 transition-shadow ring-inset ${
+                className={`glass motion-press flex min-w-0 flex-col gap-3 rounded-[20px] p-4 text-left ring-1 transition-shadow ring-inset ${
                   filter === a._id ? 'ring-lav-400/55' : 'ring-transparent'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
+                <span className="flex min-w-0 items-center gap-2.5">
                   <AccountLogo name={a.name} domain={a.domain} size={34} />
-                  <span className="flex-1 truncate text-[16px] text-foreground">
-                    {a.name}
-                  </span>
-                  <span className="font-mono text-[10.5px] text-ink-500">
-                    {held.length} positions
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[16px] text-foreground">
+                      {a.name}
+                    </span>
+                    <span className="font-mono text-[10.5px] text-ink-500">
+                      {held.length} positions
+                    </span>
                   </span>
                 </span>
                 <span className="flex flex-col gap-0.5">
@@ -198,50 +200,42 @@ export function Portfolio({ position }: { position?: string }) {
                   </span>
                 </span>
                 <span className="flex flex-col gap-1.5 font-mono text-[12px]">
-                  {/* One line a currency, each with its own gain, the
-                      label on the first (10 Oct: "alignment is bad"). */}
-                  <span className="flex items-start justify-between gap-2">
-                    <span className="leading-[22px] text-ink-500">
-                      investments
+                  {/* One row a currency, its gain at the row's end, so a
+                      narrow card never pushes the pill out (6 Dec). */}
+                  <span className="text-ink-500">investments</span>
+                  <span className="flex min-w-0 items-center justify-between gap-2">
+                    <span className="truncate">
+                      <Veiled>{euros(Math.round(value * 100) / 100)}</Veiled>
                     </span>
-                    <span className="grid grid-cols-[auto_auto] items-center justify-end gap-x-2 gap-y-1">
-                      <span className="text-right leading-[22px]">
-                        <Veiled>{euros(Math.round(value * 100) / 100)}</Veiled>
+                    {known.known > 0 ? (
+                      <ProfitPill
+                        profit={known.value - known.paid}
+                        base={known.paid}
+                        small
+                      />
+                    ) : null}
+                  </span>
+                  {data.usdRate ? (
+                    <span className="flex min-w-0 items-center justify-between gap-2">
+                      <span className="truncate text-ink-400">
+                        <Veiled>
+                          {money(
+                            Math.round((value / data.usdRate) * 100) / 100,
+                            'USD',
+                          )}
+                        </Veiled>
                       </span>
-                      <span className="flex justify-end">
-                        {known.known > 0 ? (
-                          <ProfitPill
-                            profit={known.value - known.paid}
-                            base={known.paid}
-                            small
-                          />
-                        ) : null}
-                      </span>
-                      {data.usdRate ? (
-                        <>
-                          <span className="text-right leading-[22px] text-ink-400">
-                            <Veiled>
-                              {money(
-                                Math.round((value / data.usdRate) * 100) / 100,
-                                'USD',
-                              )}
-                            </Veiled>
-                          </span>
-                          <span className="flex justify-end">
-                            {known.knownUsd > 0 ? (
-                              <ProfitPill
-                                profit={known.valueUsd - known.paidUsd}
-                                base={known.paidUsd}
-                                small
-                                usd
-                              />
-                            ) : null}
-                          </span>
-                        </>
+                      {known.knownUsd > 0 ? (
+                        <ProfitPill
+                          profit={known.valueUsd - known.paidUsd}
+                          base={known.paidUsd}
+                          small
+                          usd
+                        />
                       ) : null}
                     </span>
-                  </span>
-                  <span className="flex items-center justify-between gap-2">
+                  ) : null}
+                  <span className="mt-1 flex items-center justify-between gap-2 border-t border-lift/10 pt-2">
                     <span className="text-ink-500">
                       {both ? 'broker cash' : 'free cash'}
                     </span>

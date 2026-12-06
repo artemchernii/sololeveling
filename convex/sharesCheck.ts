@@ -27,6 +27,8 @@ export const sharesValue = v.object({
     v.object({
       n: v.number(),
       name: v.string(),
+      /** The name the file gives it: what an apply leaves out by. */
+      fileName: v.string(),
       symbol: v.union(v.string(), v.null()),
       file: v.number(),
       account: v.number(),
@@ -137,6 +139,7 @@ export function sharesView(
     lookAt: check.lookAt,
     lines: check.lines.map((l) => ({
       ...l,
+      fileName: intake.historyShares?.sums.at(l.n)?.name ?? l.name,
       answer: l.same
         ? null
         : dismissed.includes(sharesKey(intake._id, l.n, true))
@@ -150,9 +153,17 @@ export function sharesView(
   }
 }
 
-/** The companies of this file an apply leaves: `<intake>:<n>` each. */
-export function notSaved(view: typeof sharesValue.type): Array<string> {
+/** The companies an apply leaves, by name, for every file of the
+    account (6 Dec: one check may stand for several files). */
+export function notSaved(
+  view: typeof sharesValue.type,
+  accountId: Id<'accounts'>,
+): Array<string> {
   return view.lines.flatMap((l) =>
-    !l.same && l.answer !== 'save' ? [`${view.intakeId}:${l.n}`] : [],
+    !l.same && l.answer !== 'save' ? [leftKey(accountId, l.fileName)] : [],
   )
 }
+
+/** The key a company left out of an account's histories is kept under. */
+export const leftKey = (accountId: Id<'accounts'>, name: string): string =>
+  `left:${accountId}:${name}`

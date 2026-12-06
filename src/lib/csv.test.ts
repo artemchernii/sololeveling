@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { headerKey, parseClock, parseCsv, parseDay, parseMoney } from './csv'
 import {
   applyLayout,
+  withCurrency,
   cleanMerchant,
   csvTitle,
   parseLayout,
@@ -310,5 +311,57 @@ describe('Revolut crypto export', () => {
       ['SOL', 'sell', 2.5, 50],
     ])
     expect(r.skipped).toEqual({ 'STAKING REWARD': 1 })
+  })
+})
+
+describe('withCurrency', () => {
+  const header = [
+    'Action',
+    'Time (UTC)',
+    'ISIN',
+    'Ticker',
+    'Name',
+    'No. of shares',
+    'Price / share',
+    'Currency (Price / share)',
+    'Total',
+    'Currency (Total)',
+  ]
+  const { currencyColumn: _, ...noCurrency } = TRADES_LAYOUT
+
+  test("takes the price's own currency when the reader left it out", () => {
+    const layout = withCurrency(noCurrency, header)
+    expect(layout.currencyColumn).toBe(7)
+    const r = applyLayout(
+      [
+        [
+          'Market buy',
+          '2026-11-12 12:00:00',
+          'IE00X',
+          'VAGS',
+          'Bond',
+          '2.5',
+          '25.705',
+          'GBP',
+          '75.00',
+          'EUR',
+        ],
+      ],
+      {
+        ...layout,
+        typeColumn: 0,
+        dateColumn: 1,
+        tickerColumn: 3,
+        nameColumn: 4,
+        quantityColumn: 5,
+        priceColumn: 6,
+        buyPrefixes: ['MARKET BUY'],
+      },
+    )
+    expect(r.trades[0]).toMatchObject({ price: 25.705, currency: 'GBP' })
+  })
+
+  test('keeps a currency column the reader chose', () => {
+    expect(withCurrency(TRADES_LAYOUT, header).currencyColumn).toBe(6)
   })
 })

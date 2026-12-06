@@ -5,7 +5,7 @@ import { hasBrokerCash, ownedAccount, writeBalance } from './accounts'
 import { fileNotice } from './fileNotice'
 import { fileTrade, fileTrades } from './fileTrades'
 import { findFor } from './recurring'
-import { notSaved } from './sharesCheck'
+import { leftKey, notSaved } from './sharesCheck'
 import { euroRateAt } from './money'
 import { TR_CSV_READER } from '../src/lib/trCsv'
 import { inStatement, tradedAs, tradedInstruments } from './holdingsKnown'
@@ -338,6 +338,10 @@ async function beginIntake(
       historyTrades: before.historyTrades,
       historyTickers: before.historyTickers,
       historyFound: before.historyFound,
+      /* Its share sums too, or the drop has nothing to check against the
+         account (6 Dec: a third drop of his Trading 212 files showed 702
+         trades and no check). */
+      historyShares: before.historyShares,
     })
     if (before.historyTrades !== undefined) {
       const rows = await ctx.db
@@ -1871,7 +1875,9 @@ export async function startApply(
         ),
       ],
       heldShares: g.accounts.flatMap((x) =>
-        x.shares && !x.leftOut ? notSaved(x.shares) : [],
+        x.shares && !x.leftOut && x.accountId !== null
+          ? notSaved(x.shares, x.accountId)
+          : [],
       ),
       applied: {
         intakes: 0,
@@ -2225,7 +2231,10 @@ async function applyHistoryChunk(
 ) {
   const differs = new Set(
     (intake.historyShares?.sums ?? []).flatMap((s, n) =>
-      heldShares.includes(`${intake._id}:${n}`) ? [s.name] : [],
+      heldShares.includes(`${intake._id}:${n}`) ||
+      heldShares.includes(leftKey(account._id, s.name))
+        ? [s.name]
+        : [],
     ),
   )
   const page = await ctx.db

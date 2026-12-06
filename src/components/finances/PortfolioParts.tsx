@@ -56,7 +56,7 @@ export function ProfitPill({
   const pct = base > 0 ? (profit / base) * 100 : 0
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-[8px] bg-lift/[0.06] font-mono ${small ? 'px-1.5 py-0.5 text-[11px]' : 'px-3 py-1.5 text-[15px]'} ${up ? 'text-state-good' : 'text-state-danger'}`}
+      className={`inline-flex shrink-0 items-center gap-2 rounded-[8px] whitespace-nowrap bg-lift/[0.06] font-mono ${small ? 'px-1.5 py-0.5 text-[11px]' : 'px-3 py-1.5 text-[15px]'} ${up ? 'text-state-good' : 'text-state-danger'}`}
     >
       <Veiled>{`${up ? '+' : '−'}${usd ? money(amount, 'USD') : euros(amount)}`}</Veiled>
       <span>{`${up ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`}</span>

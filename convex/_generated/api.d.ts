@@ -34,6 +34,7 @@ import type * as closeReport from "../closeReport.js";
 import type * as crons from "../crons.js";
 import type * as demo from "../demo.js";
 import type * as drills from "../drills.js";
+import type * as dropImport from "../dropImport.js";
 import type * as e2e from "../e2e.js";
 import type * as e2eAccountUpdate from "../e2eAccountUpdate.js";
 import type * as e2eBank from "../e2eBank.js";
@@ -178,6 +179,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   demo: typeof demo;
   drills: typeof drills;
+  dropImport: typeof dropImport;
   e2e: typeof e2e;
   e2eAccountUpdate: typeof e2eAccountUpdate;
   e2eBank: typeof e2eBank;

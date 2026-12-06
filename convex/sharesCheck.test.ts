@@ -111,6 +111,38 @@ test('"do not save it" is taken back with on: false', async () => {
   expect((await shares()).lines[0].answer).toBeNull()
 })
 
+test('two files of one account are one check (6 Dec)', async () => {
+  /* The account shows 6 MSFT, the first file adds up to 5: a second
+     file of the same drop with the one buy more makes them the same. */
+  const { t, batchId, shares } = await setup('fewer')
+  expect((await shares()).lines[0]).toMatchObject({
+    symbol: 'MSFT',
+    same: false,
+  })
+  await t.run(async (ctx) => {
+    const first = (await ctx.db.query('intakes').collect()).find(
+      (i) => i.batchId === batchId,
+    )
+    if (!first?.historyShares) throw new Error('no history')
+    const msft = first.historyShares.sums.find((x) => x.name === 'MSFT')
+    if (!msft) throw new Error('no MSFT line')
+    const { _id, _creationTime, ...rest } = first
+    await ctx.db.insert('intakes', {
+      ...rest,
+      historyShares: {
+        from: NOON - 2 * DAY,
+        to: NOON - DAY,
+        sums: [{ ...msft, net: 1, buys: 1, sells: 0, rows: 1, late: [] }],
+      },
+    })
+  })
+  const s = await shares()
+  expect(s.lines.map((l) => [l.symbol, l.file, l.account, l.same])).toEqual([
+    ['AAPL', 20, 20, true],
+    ['MSFT', 6, 6, true],
+  ])
+})
+
 test('no screenshot of the shares: not checked, all of it is saved', async () => {
   const { shares, apply } = await setup(null)
   expect(await shares()).toMatchObject({ state: 'none', lines: [] })

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   LATE_MS,
   historySums,
+  mergeHistories,
   sharesCheck,
   sharesWords,
   timesWords,
@@ -130,4 +131,52 @@ test('the words', () => {
   expect(sharesWords(42.1034)).toBe('42.1034 shares')
   expect(timesWords(11, 3)).toBe('bought 11 times, sold 3 times')
   expect(timesWords(1, 0)).toBe('bought once, never sold')
+})
+
+describe('mergeHistories', () => {
+  test('two 12-month files of one account add up as one', () => {
+    const y2025 = historySums([
+      row('ASML', 'buy', 0.05, 400),
+      row('TSLA', 'buy', 2, 380),
+    ])
+    const y2026 = historySums([
+      row('ASML', 'sell', 0.05, 10),
+      row('VUAA', 'buy', 3, 5),
+    ])
+    const all = mergeHistories([y2025, y2026])
+    expect(all.from).toBe(END - 400 * DAY)
+    expect(all.to).toBe(END - 5 * DAY)
+    expect(all.sums.map((x) => [x.name, x.net, x.buys, x.sells])).toEqual([
+      ['ASML', 0, 1, 1],
+      ['TSLA', 2, 1, 0],
+      ['VUAA', 3, 1, 0],
+    ])
+    /* Only the merged end's last days are kept one by one. */
+    expect(all.sums[0].late).toEqual([{ at: END - 10 * DAY, shares: -0.05 }])
+    expect(
+      all.sums.every((x) => x.late.every((l) => l.at > all.to! - LATE_MS)),
+    ).toBe(true)
+  })
+
+  test('the same ISIN under two names is one company', () => {
+    const a = historySums([{ ...row('Alphabet', 'buy', 1, 300), isin: 'US1' }])
+    const b = historySums([
+      { ...row('Alphabet Inc', 'buy', 2, 20), isin: 'US1' },
+    ])
+    expect(mergeHistories([a, b]).sums.map((x) => [x.name, x.net])).toEqual([
+      ['Alphabet', 3],
+    ])
+  })
+
+  test('one name on two listings is one company', () => {
+    const a = historySums([{ ...row('ASML', 'buy', 0.06, 300), isin: 'US1' }])
+    const b = historySums([{ ...row('ASML', 'sell', 0.06, 20), isin: 'NL1' }])
+    expect(mergeHistories([a, b]).sums.map((x) => [x.name, x.net])).toEqual([
+      ['ASML', 0],
+    ])
+  })
+
+  test('no files: an empty history', () => {
+    expect(mergeHistories([])).toEqual({ sums: [], from: null, to: null })
+  })
 })

@@ -183,6 +183,26 @@ const words = (v: unknown) =>
 const text = (v: unknown, max = 60) =>
   typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined
 
+/**
+ * A price read in the wrong money is a wrong cost and a duplicate (6 Dec:
+ * Trading 212's "Currency (Price / share)" was not picked, every pound and
+ * dollar price was saved as euros, and 687 trades went in beside the ones
+ * the account already had). A trades layout with no currency column takes
+ * the header's own: the price's currency, else a column named currency.
+ */
+export function withCurrency(
+  layout: CsvLayout,
+  header: ReadonlyArray<string>,
+): CsvLayout {
+  if (layout.kind !== 'trades' || layout.currencyColumn !== undefined)
+    return layout
+  const names = header.map((h) => h.trim().toLowerCase())
+  const price = names.findIndex((h) => /^currency \(price/.test(h))
+  const plain = names.findIndex((h) => h === 'currency')
+  const at = price >= 0 ? price : plain
+  return at >= 0 ? { ...layout, currencyColumn: at } : layout
+}
+
 export function parseLayout(
   raw: string,
   width: number,

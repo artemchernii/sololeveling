@@ -1,4 +1,5 @@
 import { TR_INSTITUTION } from '../../src/lib/trCsv'
+import { orderCash, orderLogs } from '../orderRows'
 import { DAY_MS, MAX_TRADES, keepUntil, sourceOf } from './shared'
 import { learnTails, openSide } from './review'
 import { costPrice } from '../../src/lib/tradeCost'
@@ -329,6 +330,11 @@ export const SAME_LOOK_MS = 20 * 3_600_000
  * orders a broker's cash statement printed as rows. One already stored
  * from another file is skipped, so overlapping statements add nothing.
  */
+/** Shares with more than three decimals: no two trades share them by
+    chance. */
+export const fractional = (shares: number): boolean =>
+  Math.abs(shares * 1000 - Math.round(shares * 1000)) > 1e-6
+
 export async function writeTrades(
   ctx: MutationCtx,
   ownerId: string,
@@ -403,6 +409,16 @@ export async function writeTrades(
     }
     return list
   }
+  /* An order whose money a cash list saved already moves no cash again. */
+  const paid = noCash
+    ? []
+    : await orderLogs(
+        ctx,
+        ownerId,
+        account._id,
+        rows.at(0)?.trade.occurredAt ?? 0,
+      )
+  const paidClaimed = new Set<string>()
   for (const { index, trade: t, candidate: c } of rows) {
     if (seen.has(index)) continue
     seen.add(index)
@@ -451,7 +467,11 @@ export async function writeTrades(
         x.accountId === account._id &&
         (x.reward ? 'reward' : x.split ? 'split' : x.side) === t.side &&
         Math.abs(x.shares - shares) < 1e-6 &&
-        Math.abs(x.priceEur - priceEur) <= priceEur * 0.05 + 0.01 &&
+        /* A fraction of a share to six places is that trade's own mark:
+           the price may be in another money or carry its fee (6 Dec:
+           Trading 212's file and its sync, €30.80 against £25.71). */
+        (fractional(shares) ||
+          Math.abs(x.priceEur - priceEur) <= priceEur * 0.05 + 0.01) &&
         Math.abs(x.occurredAt - t.occurredAt) <= 2 * DAY_MS + 3_600_000,
     )
     if (twin) {
@@ -473,7 +493,13 @@ export async function writeTrades(
       ...(t.side === 'reward' ? { reward: true } : {}),
       ...(t.side === 'split' ? { split: true } : {}),
       /* Revolut's crypto money is on its bank statement already. */
-      ...(t.crypto || noCash ? { noCash: true } : {}),
+      ...(t.crypto ||
+      noCash ||
+      (!free &&
+        orderCash(paid, paidClaimed, t.occurredAt, shares * priceEur) !==
+          undefined)
+        ? { noCash: true }
+        : {}),
     })
     written++
     touched.push({ accountId: account._id, instrumentId })

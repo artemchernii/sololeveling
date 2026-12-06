@@ -25,11 +25,7 @@ test('the same shares in the file and in the account: one press saves it all', a
   page,
 }) => {
   const sheet = await open(page, 'same')
-  await expect(
-    sheet.getByText(
-      'All 2 companies: same shares in the file and in the account.',
-    ),
-  ).toBeVisible()
+  await expect(sheet.getByText('2 same', { exact: true })).toBeVisible()
   await expect(sheet.getByText('shares are right')).toBeVisible()
   await expect(sheet.getByText('31 to save')).toBeVisible()
   await expect(sheet.getByTestId('shares-differ')).toHaveCount(0)
@@ -46,20 +42,15 @@ test('one company differs: it is asked, each answer lands and undoes, and it is 
 }) => {
   const sheet = await open(page, 'fewer')
   const box = sheet.getByTestId('shares-differ')
-  await expect(
-    box.getByText('Microsoft: 5 shares in the file, 6 in the account.'),
-  ).toBeVisible()
-  await expect(box.getByText(/A buy is missing from the file\./)).toBeVisible()
+  await expect(box.getByText('Microsoft', { exact: true })).toBeVisible()
+  await expect(box.getByText('5', { exact: true })).toBeVisible()
+  await expect(box.getByText('6', { exact: true })).toBeVisible()
   await expect(box.getByText('in the file', { exact: true })).toBeVisible()
   await expect(box.getByText('in the account', { exact: true })).toBeVisible()
-  await expect(box.getByText('bought 10 times, never sold')).toBeVisible()
+  await expect(box.getByText('10 BUY · 0 SELL')).toBeVisible()
   await expect(sheet.getByText('21 to save')).toBeVisible()
   await expect(sheet.getByText('10 Microsoft not saved')).toBeVisible()
-  await expect(
-    sheet.getByText(
-      'The other company: same shares in the file and in the account.',
-    ),
-  ).toBeVisible()
+  await expect(sheet.getByText('1 same', { exact: true })).toBeVisible()
   await expect(
     sheet.getByText('Microsoft not saved — 1 question open.'),
   ).toBeVisible()
@@ -70,10 +61,10 @@ test('one company differs: it is asked, each answer lands and undoes, and it is 
   await page.screenshot(shot('shares-check-differs-phone'))
   await page.setViewportSize({ width: 1280, height: 720 })
 
-  await box.getByRole('button', { name: 'save Microsoft anyway' }).click()
+  await box.getByRole('button', { name: 'save Microsoft', exact: true }).click()
   await expect(sheet.getByText('saving…')).toBeVisible()
   await expect(
-    sheet.getByText(/Microsoft saved as the file says\./),
+    sheet.getByRole('status').getByText('saved', { exact: true }),
   ).toBeVisible()
   await expect(sheet.getByText('31 to save')).toBeVisible()
   await sheet.getByRole('button', { name: 'undo' }).click()
@@ -81,7 +72,7 @@ test('one company differs: it is asked, each answer lands and undoes, and it is 
 
   await box.getByRole('button', { name: 'do not save Microsoft' }).click()
   await expect(
-    sheet.getByText(/Microsoft not saved\. Still 6 shares in the account\./),
+    sheet.getByRole('status').getByText('not saved', { exact: true }),
   ).toBeVisible()
   await page.waitForTimeout(700)
   await page.screenshot({ ...shot('shares-check-answered'), fullPage: true })

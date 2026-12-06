@@ -56,6 +56,9 @@ test('a known CSV fills itself in; a PDF is picked; READ only when all have an a
   await expect(read).toBeEnabled()
   await page.screenshot(shot('drop-source-ready'))
 
+  await step.getByRole('button', { name: 'Remove Statement.pdf' }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(step.getByRole('button', { name: 'read 1' })).toBeEnabled()
   await step.getByRole('button', { name: 'back' }).click()
   await expect(step).toBeHidden()
 })

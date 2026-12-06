@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from 'convex-helpers/react/cache/hooks'
-import { Loader2 } from 'lucide-react'
+import { ChevronDown, Loader2, X } from 'lucide-react'
 
 import { api } from '../../../convex/_generated/api'
 import type { Doc, Id } from '../../../convex/_generated/dataModel'
@@ -35,7 +35,7 @@ export function DropFiles({
   busy: boolean
   sent: { done: number; of: number } | null
   onBack: () => void
-  onRead: (picks: Array<DropPick>) => void
+  onRead: (picks: Array<DropPick>, files: Array<File>) => void
 }) {
   const all = useQuery(api.accounts.list, {})
   const accounts = (all ?? []).filter((a) => !a.kinds.includes('cash'))
@@ -133,6 +133,20 @@ export function DropFiles({
                 ) : (
                   '? PICK'
                 )}
+                <ChevronDown className="size-3 opacity-70" />
+              </button>
+              <button
+                type="button"
+                aria-label={`Remove ${r.file.name}`}
+                disabled={busy}
+                onClick={() => {
+                  setOpen(null)
+                  if (rows.length === 1) onBack()
+                  else setRows(rows.filter((_, j) => j !== i))
+                }}
+                className="motion-press grid size-7 shrink-0 place-items-center rounded-full text-ink-500 ring-1 ring-lift/10 ring-inset hover:text-state-danger hover:ring-state-danger/40"
+              >
+                <X className="size-3.5" />
               </button>
             </div>
           )
@@ -178,6 +192,7 @@ export function DropFiles({
                   ? {}
                   : { accountId: a._id, hint: `${a.name} · ${r.choice.kind}` }
               }),
+              rows.map((r) => r.file),
             )
           }
           className={`${PILL_LOUD} px-5 py-2 disabled:opacity-35`}

@@ -188,7 +188,7 @@ export function AddDrop({
               forAccount.current = accountId
               setWaiting(null)
             }}
-            onRead={(picks) => void read(waiting, picks)}
+            onRead={(picks, files) => void read(files, picks)}
           />
         ) : (
           <>

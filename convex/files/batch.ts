@@ -12,6 +12,7 @@ import type { batchAccount, batchAsk } from './batchShape'
 import { isImage, mergedHoldings, signedLog } from './batchShape'
 import { buildReview } from './review'
 import { accountCheck, balanceIsNews } from '../rowBalance'
+import { mergeHistories } from '../../src/lib/sharesCheck'
 import { sharesFor, sharesView } from '../sharesCheck'
 import { totalStops, totalView } from '../holdingsTotal'
 import { knownCount } from '../holdingsKnown'
@@ -477,10 +478,19 @@ export async function gatherBatch(
         (total !== null && !leftOut && totalStops(total)),
       trades,
       shares: await (async () => {
-        const file = leftOut
-          ? undefined
-          : g.list.find((i) => i.historyShares !== undefined)
-        if (!file) return null
+        /* Every history of the account at once (6 Dec): two 12-month
+           exports are one history, never two checks. */
+        const files = leftOut
+          ? []
+          : g.list.filter((i) => i.historyShares !== undefined)
+        if (files.length === 0) return null
+        const file = {
+          ...files[0],
+          historyShares: mergeHistories(
+            files.flatMap((i) => (i.historyShares ? [i.historyShares] : [])),
+          ),
+          historyFound: files.flatMap((i) => i.historyFound ?? []),
+        }
         const c = await sharesFor(ctx, ownerId, file, accountId)
         return c ? sharesView(file, c, b.dismissed) : null
       })(),

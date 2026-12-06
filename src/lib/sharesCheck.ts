@@ -61,6 +61,49 @@ export function historySums(rows: ReadonlyArray<HistoryRow>): {
   return { sums: [...by.values()], from, to }
 }
 
+type History = ReturnType<typeof historySums>
+
+/**
+ * Several files of one account as one history (6 Dec): his Trading 212
+ * exports stop at 12 months, so 2025 and 2026 came as two files, and
+ * each checked alone read every 2026 sale as missing. One company is one
+ * line however many files name it — by its ISIN, else its name.
+ */
+export function mergeHistories(list: ReadonlyArray<History>): History {
+  const to = Math.max(
+    ...list.flatMap((h) => (h.to === null ? [] : [h.to])),
+    -Infinity,
+  )
+  const from = Math.min(
+    ...list.flatMap((h) => (h.from === null ? [] : [h.from])),
+    Infinity,
+  )
+  const by = new Map<string, HistorySum>()
+  for (const h of list)
+    for (const x of h.sums) {
+      const key = x.isin ?? x.name
+      const s = by.get(key)
+      if (!s) {
+        by.set(key, { ...x, late: [...x.late] })
+        continue
+      }
+      s.net = round(s.net + x.net)
+      s.buys += x.buys
+      s.sells += x.sells
+      s.rows += x.rows
+      s.late.push(...x.late)
+    }
+  const sums = [...by.values()].map((s) => ({
+    ...s,
+    late: s.late.filter((l) => l.at > to - LATE_MS),
+  }))
+  return {
+    sums,
+    from: from === Infinity ? null : from,
+    to: to === -Infinity ? null : to,
+  }
+}
+
 export type HeldShares = {
   /** Which line of the file it is (the index in `sums`), or null. */
   sum: number | null

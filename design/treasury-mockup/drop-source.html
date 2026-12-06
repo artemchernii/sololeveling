@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Drop: source per file, check before save</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  /* Drop with a source (6 Dec). Artem: "when drop I need to define which
+     bank it is and what is the file. So then you apply method related to
+     bank". Spec: docs/specs/2026-12-06-drop-source.md. Made-up numbers.
+     Same sheet and tokens as bulk.html. */
+  :root {
+    --bg: #161826;
+    --ink-100: #f1f1f5; --ink-200: #d9d9e2; --ink-300: #b5b5c4; --ink-400: #8e8ea3; --ink-500: #6e6e84; --ink-600: #52526a;
+    --lav-300: #d2cefd; --lav-400: #b5abfc;
+    --good: oklch(0.75 0.15 155); --danger: oklch(0.68 0.19 25); --warn: oklch(0.79 0.15 75);
+    --sys-edge: color-mix(in oklch, #b5abfc 34%, transparent);
+    --shine: color-mix(in oklch, #b5abfc 75%, transparent);
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --lift: 255,255,255;
+  }
+  * { box-sizing: border-box; margin: 0 }
+  body { background: radial-gradient(1200px 600px at 10% -10%, #2a2550 0%, transparent 60%), var(--bg); color: var(--ink-100); font-family: Inter, system-ui, sans-serif; font-size: 14px; min-height: 100vh }
+  button { font: inherit; color: inherit; cursor: pointer }
+  svg.i { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 20px 16px 80px; display: flex; flex-direction: column; gap: 14px }
+  .scen { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center }
+  .scen button { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(var(--lift),.14); background: none; color: var(--ink-400) }
+  .scen button.on { color: var(--ink-100); background: rgba(181,171,252,.16); border-color: color-mix(in oklch, var(--lav-400) 45%, transparent) }
+
+  .sheet { border-radius: 22px; padding: 20px; border: 1px solid var(--sys-edge);
+    background: linear-gradient(160deg, rgba(181,171,252,.08), rgba(181,171,252,.015) 40%), #1d1c2d; box-shadow: 0 30px 80px -20px rgba(0,0,0,.8), 0 0 40px -18px var(--shine);
+    display: flex; flex-direction: column; gap: 14px; animation: rise .35s cubic-bezier(.2,.8,.2,1) both }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.99) } }
+  @keyframes land { from { opacity: 0; transform: translateY(5px) } }
+  @keyframes pulse { 50% { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--warn) 70%, transparent), 0 0 18px -8px var(--warn) } }
+  .shead { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid rgba(181,171,252,.16) }
+  .title { flex: 1; font-family: var(--mono); font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--lav-400); text-shadow: 0 0 10px var(--shine) }
+  .caps { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-500) }
+  .mono { font-family: var(--mono) }
+  .logo { width: 30px; height: 30px; border-radius: 10px; background: #fff; object-fit: contain; padding: 4px; flex: none }
+  .logo.sm { width: 22px; height: 22px; border-radius: 7px; padding: 3px }
+  .unk { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in oklch, var(--warn) 14%, transparent); color: var(--warn); flex: none; font-family: var(--mono) }
+  .tag { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; color: var(--ink-400); background: rgba(var(--lift),.05); white-space: nowrap }
+  .tag.good { color: var(--good); background: color-mix(in oklch, var(--good) 12%, transparent) }
+  .tag.warn { color: var(--warn); background: color-mix(in oklch, var(--warn) 12%, transparent) }
+  .tag.bad { color: var(--danger); background: color-mix(in oklch, var(--danger) 13%, transparent) }
+  .tag.lav { color: var(--lav-300); background: rgba(181,171,252,.14) }
+
+  /* ---- file rows ---- */
+  .files { display: flex; flex-direction: column; gap: 8px }
+  .file { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(var(--lift),.035); box-shadow: inset 0 0 0 1px rgba(var(--lift),.07); animation: land .4s cubic-bezier(.2,.8,.2,1) both; min-width: 0 }
+  .file.need { animation: land .4s both, pulse 2s ease-in-out infinite }
+  .file .name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px }
+  .file .name b { font-weight: 400; font-size: 13px; color: var(--ink-200); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .src { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; border-radius: 999px; border: 1px solid rgba(var(--lift),.12); background: rgba(var(--lift),.04); font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-200); white-space: nowrap }
+  .src:hover { border-color: color-mix(in oklch, var(--lav-400) 45%, transparent) }
+  .src.pick { color: var(--warn); border-color: color-mix(in oklch, var(--warn) 45%, transparent); padding-left: 10px }
+  .src .k { color: var(--ink-400) }
+
+  /* ---- picker ---- */
+  .picker { border-radius: 16px; padding: 14px; background: rgba(var(--lift),.03); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--lav-400) 30%, transparent); display: flex; flex-direction: column; gap: 12px; animation: land .3s both }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px }
+  .opt { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(var(--lift),.09); background: rgba(var(--lift),.03); text-align: left; font-size: 13px }
+  .opt.on { border-color: color-mix(in oklch, var(--lav-400) 60%, transparent); background: rgba(181,171,252,.12); box-shadow: 0 0 18px -10px var(--shine) }
+  .kinds { display: flex; flex-wrap: wrap; gap: 6px }
+  .kind { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(var(--lift),.12); background: none; color: var(--ink-300) }
+  .kind.on { color: var(--ink-100); background: rgba(181,171,252,.16); border-color: color-mix(in oklch, var(--lav-400) 55%, transparent) }
+  .kind small { color: var(--ink-500); margin-left: 6px }
+
+  /* ---- check ---- */
+  .acct { border-radius: 16px; padding: 14px; background: rgba(var(--lift),.035); box-shadow: inset 0 0 0 1px rgba(var(--lift),.07); display: flex; flex-direction: column; gap: 10px; animation: land .4s both }
+  .acct.held { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--danger) 40%, transparent) }
+  .ahead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+  .ahead b { font-weight: 500; flex: 1 }
+  table { width: 100%; border-collapse: collapse; font-size: 13px }
+  th { text-align: right; font-family: var(--mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-500); font-weight: 400; padding: 0 8px 6px }
+  th:first-child, td:first-child { text-align: left; padding-left: 0 }
+  td { text-align: right; padding: 7px 8px; border-top: 1px solid rgba(var(--lift),.06); font-family: var(--mono); font-size: 12.5px; color: var(--ink-200) }
+  td:first-child { font-family: Inter, sans-serif; font-size: 13px }
+  td:last-child, th:last-child { padding-right: 0 }
+  tr.bad td { color: var(--danger) }
+  tr.bad td:first-child { color: var(--ink-100) }
+  .foot { display: flex; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(181,171,252,.16); flex-wrap: wrap }
+  .foot .sp { flex: 1 }
+  .go { font-family: var(--mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; padding: 11px 18px; border-radius: 999px; border: 0; background: linear-gradient(90deg, var(--lav-400), var(--lav-300)); color: #1b1930; box-shadow: 0 0 22px -6px var(--shine) }
+  .go[disabled] { opacity: .35; box-shadow: none; cursor: default }
+  .mini { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(var(--lift),.14); background: none; color: var(--ink-300) }
+  @media (max-width: 560px) {
+    .file { flex-wrap: wrap }
+    .file .src { margin-left: 42px }
+    .hide-sm { display: none }
+  }
+
+  .steps { display: flex; gap: 6px; align-items: center }
+  .step { display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-600) }
+  .step i { width: 20px; height: 20px; border-radius: 999px; display: grid; place-items: center; font-style: normal; border: 1px solid rgba(var(--lift),.14); font-size: 10px }
+  .step.on { color: var(--lav-300) } .step.on i { border-color: var(--lav-400); background: rgba(181,171,252,.18); box-shadow: 0 0 12px -2px var(--shine) }
+  .step.done { color: var(--ink-400) } .step.done i { border-color: color-mix(in oklch, var(--good) 50%, transparent); color: var(--good) }
+  .line { flex: 1; height: 1px; background: rgba(var(--lift),.1); min-width: 14px }
+  .bar { height: 3px; border-radius: 99px; background: rgba(var(--lift),.07); overflow: hidden; width: 90px }
+  .bar b { display: block; height: 100%; background: linear-gradient(90deg, var(--lav-400), var(--lav-300)); animation: fill 1.4s ease forwards }
+  @keyframes fill { from { width: 0 } to { width: 100% } }
+  .landed { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 0 6px; animation: land .4s both }
+  .tick { width: 46px; height: 46px; border-radius: 999px; display: grid; place-items: center; color: var(--good); background: color-mix(in oklch, var(--good) 14%, transparent); box-shadow: 0 0 26px -6px var(--good); animation: pop .5s cubic-bezier(.2,.8,.2,1) }
+  @keyframes pop { 50% { transform: scale(1.18) } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="scen" id="scen"></div>
+  <div id="app"></div>
+</div>
+<script>
+const fav = d => `https://www.google.com/s2/favicons?domain=${d}&sz=128`
+const SOURCES = [
+  { id: 't212', name: 'Trading 212', d: 'trading212.com', kinds: [['HISTORY CSV', 'CODE'], ['SCREENSHOT', 'MODEL']] },
+  { id: 'rev', name: 'Revolut', d: 'revolut.com', kinds: [['ACCOUNT CSV', 'CODE'], ['TRADING CSV', 'CODE'], ['CRYPTO CSV', 'CODE'], ['SCREENSHOT', 'MODEL']] },
+  { id: 'tr', name: 'Trade Republic', d: 'traderepublic.com', kinds: [['ACCOUNT CSV', 'CODE'], ['STATEMENT PDF', 'MODEL'], ['SCREENSHOT', 'MODEL']] },
+  { id: 'activo', name: 'ActivoBank', d: 'activobank.pt', kinds: [['STATEMENT PDF', 'MODEL']] },
+  { id: 'bpi', name: 'BPI', d: 'bancobpi.pt', kinds: [['STATEMENT PDF', 'MODEL']] },
+  { id: 'other', name: 'Other', d: '', kinds: [['ANY FILE', 'MODEL']] },
+]
+const src = id => SOURCES.find(s => s.id === id)
+const FILES = [
+  { name: 'from_2026-01-01_to_2026-12-06.csv', s: 't212', k: 'HISTORY CSV' },
+  { name: 'account-statement_2026-11.csv', s: 'rev', k: 'ACCOUNT CSV' },
+  { name: 'Statement_Nov_2026.pdf', s: 'tr', k: 'STATEMENT PDF' },
+  { name: 'export (3).csv', s: null, k: null },
+]
+let scen = 'dropped', pickS = 'rev', pickK = 'TRADING CSV'
+
+const chip = f => f.s
+  ? `<button class="src">${src(f.s).d ? `<img class="logo sm" src="${fav(src(f.s).d)}">` : ''}${src(f.s).name} <span class="k">· ${f.k}</span></button>`
+  : `<button class="src pick">? PICK</button>`
+const fileRow = (f, i) => `
+  <div class="file ${f.s ? '' : 'need'}" style="animation-delay:${i * 60}ms">
+    ${f.s && src(f.s).d ? `<img class="logo" src="${fav(src(f.s).d)}">` : `<div class="unk">?</div>`}
+    <div class="name"><b>${f.name}</b></div>
+    ${chip(f)}
+  </div>`
+
+function dropped() {
+  const known = FILES.filter(f => f.s).length
+  return `
+  <div class="files">${FILES.map(fileRow).join('')}</div>
+  <div class="foot"><span class="tag warn">1 MISSING</span><span class="sp"></span><button class="go" disabled>READ 4</button></div>`
+}
+
+function pick() {
+  const s = src(pickS)
+  const files = FILES.map((f, i) => i === 3 ? { ...f, s: pickS, k: pickK } : f)
+  return `
+  <div class="files">${files.slice(0, 3).map(fileRow).join('')}
+    <div class="file" style="box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--lav-400) 40%, transparent)">
+      <div class="unk">?</div><div class="name"><b>export (3).csv</b></div>${chip(files[3])}
+    </div>
+  </div>
+  <div class="picker">
+    <span class="caps">BANK</span>
+    <div class="grid">${SOURCES.map(o => `<button class="opt ${o.id === pickS ? 'on' : ''}" data-s="${o.id}">${o.d ? `<img class="logo sm" src="${fav(o.d)}">` : '<div class="unk" style="width:22px;height:22px;border-radius:7px">?</div>'}${o.name}</button>`).join('')}</div>
+    <span class="caps">FILE</span>
+    <div class="kinds">${s.kinds.map(([k, how]) => `<button class="kind ${k === pickK ? 'on' : ''}" data-k="${k}">${k}</button>`).join('')}</div>
+  </div>
+  <div class="foot"><span class="sp"></span><button class="go">READ 4</button></div>`
+}
+
+function check() {
+  const same = (d, name, file) => `<div class="acct"><div class="ahead"><img class="logo" src="${fav(d)}"><b>${name}</b><span class="tag">${file}</span><span class="tag good">SAME</span></div></div>`
+  return `
+  <div class="acct held">
+    <div class="ahead"><img class="logo" src="${fav('trading212.com')}"><b>Trading 212</b><span class="tag">HISTORY CSV</span><span class="tag good">11 SAME</span><span class="tag bad">1 NOT SAVED</span></div>
+    <table>
+      <tr><th>SHARES</th><th>AFTER SAVE</th><th>IN THE ACCOUNT</th></tr>
+      <tr class="bad"><td>Vanguard S&amp;P 500</td><td>20.50</td><td style="color:var(--ink-200)">10.25</td></tr>
+    </table>
+    <div><button class="mini">SAVE ANYWAY</button></div>
+  </div>
+  ${same('revolut.com', 'Revolut', 'ACCOUNT CSV')}
+  ${same('traderepublic.com', 'Trade Republic', 'STATEMENT PDF')}
+  <div class="foot"><span class="tag bad">1 NOT SAVED</span><span class="sp"></span><button class="go">SAVE 2</button></div>`
+}
+
+function reading() {
+  const files = FILES.map((f, i) => i === 3 ? { ...f, s: 'rev', k: 'TRADING CSV' } : f)
+  return `<div class="files">${files.map((f, i) => `
+    <div class="file"><img class="logo" src="${fav(src(f.s).d)}"><div class="name"><b>${f.name}</b></div>
+    <div class="bar"><b style="animation-delay:${i * 250}ms"></b></div></div>`).join('')}</div>`
+}
+function saved() {
+  return `<div class="landed"><div class="tick"><svg class="i" style="width:22px;height:22px" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div>
+    <div style="display:flex;gap:6px"><span class="tag good">2 SAVED</span><span class="tag bad">1 NOT SAVED</span></div></div>
+  <div class="files">
+    <div class="file"><img class="logo" src="${fav('revolut.com')}"><div class="name"><b>Revolut</b></div><span class="tag good">SAVED</span></div>
+    <div class="file"><img class="logo" src="${fav('traderepublic.com')}"><div class="name"><b>Trade Republic</b></div><span class="tag good">SAVED</span></div>
+    <div class="file"><img class="logo" src="${fav('trading212.com')}"><div class="name"><b>Trading 212</b></div><span class="tag bad">NOT SAVED</span></div>
+  </div>
+  <div class="foot"><span class="sp"></span><button class="go" data-scen="dropped">CLOSE</button></div>`
+}
+const SCEN = { dropped: ['DROP', dropped, 1], pick: ['DROP', pick, 1], reading: ['READ', reading, 2], check: ['CHECK', check, 3], saved: ['SAVED', saved, 4] }
+const STEPS = ['DROP', 'READ', 'CHECK', 'SAVED']
+let timer
+function render() {
+  const n = SCEN[scen][2]
+  document.getElementById('scen').innerHTML = ''
+  const steps = STEPS.map((l, i) => `${i ? '<span class="line"></span>' : ''}<span class="step ${i + 1 === n ? 'on' : i + 1 < n ? 'done' : ''}"><i>${i + 1 < n ? '✓' : i + 1}</i>${l}</span>`).join('')
+  document.getElementById('app').innerHTML = `<div class="sheet"><div class="shead"><span class="title">[ UPDATE ]</span><span class="tag lav">4 FILES</span></div><div class="steps">${steps}</div>${SCEN[scen][1]()}</div>`
+  clearTimeout(timer)
+  if (scen === 'reading') timer = setTimeout(() => { scen = 'check'; render() }, 2200)
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return
+  if (t.dataset.scen) scen = t.dataset.scen
+  else if (t.dataset.s) { pickS = t.dataset.s; pickK = src(pickS).kinds[0][0] }
+  else if (t.dataset.k) pickK = t.dataset.k
+  else if (t.classList.contains('pick') || (scen === 'dropped' && t.classList.contains('src'))) scen = 'pick'
+  else if (t.classList.contains('go') && /^READ/.test(t.textContent)) scen = 'reading'
+  else if (t.classList.contains('go') && /^SAVE/.test(t.textContent)) scen = 'saved'
+  else if (t.textContent === 'SAVE ANYWAY') { t.textContent = 'SAVED'; t.style.color = 'var(--good)'; return }
+  else return
+  render()
+})
+render()
+</script>
+</body>
+</html>

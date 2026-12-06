@@ -144,7 +144,12 @@ export type SharesCheck = {
 }
 
 /** A screen rounds (42.1 for 42.1034), and a worked-out count is rougher. */
-function close(file: number, account: number, calculated: boolean): boolean {
+/** Two share counts that are the same, to the room a screenshot leaves. */
+export function close(
+  file: number,
+  account: number,
+  calculated: boolean,
+): boolean {
   const room = Math.max(0.011, Math.abs(account) * (calculated ? 0.02 : 0.005))
   return Math.abs(file - account) <= room
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { revolutMetalsCsv, start } from './helpers'
+import { revolutMetalsCsv, start, readDrop } from './helpers'
 
 const shot = (name: string) => ({ path: `e2e/screens/${name}.png` })
 
@@ -20,6 +20,7 @@ test('a commodity CSV lands as gold held at Revolut, with no money questions', a
       buffer: revolutMetalsCsv(days),
     },
   ])
+  await readDrop(page)
   const sheet = page.getByRole('dialog')
   const apply = sheet.getByRole('button', { name: /apply 1 account/ })
   await expect(apply).toBeVisible()
@@ -54,6 +55,7 @@ test('a commodity CSV in the holdings check: ounces, no €0, and it is a file',
     mimeType: 'text/csv',
     buffer: revolutMetalsCsv(days),
   })
+  await readDrop(page)
   /* The window ADD opens, named for the account (12 Oct): the positions
      open from the account's line in the check. */
   const sheet = page.getByRole('dialog')

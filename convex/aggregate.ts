@@ -2205,6 +2205,7 @@ export const accountSheet = query({
           at: r.recordedAt,
           value: r.value ?? 0,
           ...(pending !== 0 ? { pending: pending / 100 } : {}),
+          ...(r.source === 'sync' ? { sync: true } : {}),
         })
         readings.push({
           at: r.recordedAt,

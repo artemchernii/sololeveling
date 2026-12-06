@@ -11,9 +11,9 @@ const shot = (name: string) => ({ path: `e2e/screens/${name}.png` })
    20 Apple and 5 Microsoft; the screenshot shows the same, or 6
    Microsoft. Mock data only. */
 
-const open = async (page: Page, as: 'same' | 'fewer') => {
+const open = async (page: Page, as: 'same' | 'fewer', saved = false) => {
   const days = await start(page)
-  await testClient().mutation(anyApi.e2eUpdate.sharesScreen, { as })
+  await testClient().mutation(anyApi.e2eUpdate.sharesScreen, { as, saved })
   await testClient().mutation(anyApi.e2e.readHistory, { days })
   await page.goto('/finances')
   await page.getByRole('button', { name: 'Show amounts' }).first().click()
@@ -83,4 +83,21 @@ test('one company differs: it is asked, each answer lands and undoes, and it is 
   await expect(sheet.getByText(/^21 trades added · /)).toBeVisible()
   await page.waitForTimeout(900)
   await page.screenshot(shot('shares-check-landed'))
+})
+
+test('a save that would double a company: taken back, NOT SAVED with both numbers', async ({
+  page,
+}) => {
+  const sheet = await open(page, 'same', true)
+  await sheet.getByRole('button', { name: /apply 1 account/ }).click()
+  const box = sheet.getByTestId('not-saved')
+  await expect(box).toBeVisible({ timeout: 30_000 })
+  await expect(sheet.getByText('1 not saved', { exact: true })).toBeVisible()
+  await expect(box.getByText('Apple Inc.')).toBeVisible()
+  await expect(box.getByText(/after save\s*40/i)).toBeVisible()
+  await expect(box.getByText(/in the account\s*20/i)).toBeVisible()
+  await expect(box.getByText('Microsoft Corporation')).toHaveCount(0)
+  await expect(sheet.getByText(/^10 trades added · MSFT/)).toBeVisible()
+  await page.waitForTimeout(700)
+  await page.screenshot({ ...shot('shares-check-doubled'), fullPage: true })
 })

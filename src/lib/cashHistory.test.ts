@@ -300,3 +300,76 @@ describe('balanceChecks', () => {
     expect(d.pendingPart).toBe(null)
   })
 })
+
+describe('a balance and the next one each side of a booking', () => {
+  /* 6 Dec, made-up amounts: two card payments of day 4 the bank booked
+     after its next balance — "+10.00 no row" then "−10.00 no row". */
+  test('a gap and the same gap back within days add up: none is shown', () => {
+    const checks = balanceChecks(
+      [
+        { at: day(3), value: 100 },
+        { at: day(4) + D * 0.375, value: 100 },
+        { at: day(5) + D * 0.8, value: 90 },
+      ],
+      [{ at: day(3) + D * 0.5, cents: -1000, fromFile: false }],
+    )
+    expect(checks.map((c) => c.missing)).toEqual([0, 0])
+  })
+
+  test('a lone gap still shows', () => {
+    const checks = balanceChecks(
+      [
+        { at: day(3), value: 100 },
+        { at: day(4), value: 90 },
+      ],
+      [],
+    )
+    expect(checks.map((c) => c.missing)).toEqual([-10])
+  })
+})
+
+describe('a bank sync and a file row later the same day', () => {
+  /* 6 Dec, made-up amounts: a file gives the day only and its row is
+     stamped noon; the bank's own balance read at 09:00 that day has not
+     seen it. The next balance has it, the next day's two rows, and one
+     of them pending — which must not soak up the first row's half. */
+  test('the row counts after the morning sync: no gap', () => {
+    const checks = balanceChecks(
+      [
+        { at: day(3) + D * 0.375, value: 500, sync: true },
+        { at: day(4) + D * 0.375, value: 500, sync: true },
+        { at: day(5) + D * 0.8, value: 445, pending: -30, sync: true },
+      ],
+      [
+        { at: noon(4), cents: -2000, fromFile: true },
+        { at: noon(5), cents: -3000, fromFile: true },
+        { at: noon(5), cents: -500, fromFile: true },
+      ],
+    )
+    expect(checks.map((c) => c.missing)).toEqual([0, 0])
+    expect(checks[1].rows).toBe(3)
+  })
+
+  test('a sync that already had a noon row still adds up', () => {
+    const checks = balanceChecks(
+      [
+        { at: day(3), value: 100, sync: true },
+        { at: day(4) + D * 0.375, value: 90, sync: true },
+        { at: day(5) + D * 0.8, value: 90, sync: true },
+      ],
+      [{ at: noon(4), cents: -1000, fromFile: true }],
+    )
+    expect(checks.map((c) => c.missing)).toEqual([0, 0])
+  })
+
+  test('a statement balance still holds its own day', () => {
+    const checks = balanceChecks(
+      [
+        { at: day(3) + D * 0.375, value: 500 },
+        { at: day(4) + D * 0.375, value: 480 },
+      ],
+      [{ at: noon(4), cents: -2000, fromFile: true }],
+    )
+    expect(checks.map((c) => c.missing)).toEqual([0])
+  })
+})

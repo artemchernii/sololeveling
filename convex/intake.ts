@@ -46,6 +46,7 @@ import {
   mergedHoldings,
 } from './files/batchShape'
 import { MISSING_TEXT, gatherBatch } from './files/batch'
+import { takeBackDoubles } from './files/doubles'
 import { buildReview, learnTails, reviewRow } from './files/review'
 import {
   DAY_MS,
@@ -144,6 +145,10 @@ const fileArg = v.object({
   contentType: v.string(),
   name: v.string(),
   size: v.number(),
+  /* Whose it is and what it is, as the drop step shows it (6 Dec,
+     docs/specs/2026-12-06-drop-source.md). Over the drop's own. */
+  accountId: v.optional(v.id('accounts')),
+  hint: v.optional(v.string()),
 })
 
 /* A file the model reads — a PDF or a picture. A CSV is read in code from
@@ -183,6 +188,8 @@ export const startBatch = aiMutation({
   handler: async (ctx, args) => {
     const ownerId = await requireUser(ctx)
     if (args.accountId) await ownedAccount(ctx, ownerId, args.accountId)
+    for (const f of args.files)
+      if (f.accountId) await ownedAccount(ctx, ownerId, f.accountId)
     const refuse = async (error: string) => {
       for (const f of args.files) await ctx.storage.delete(f.storageId)
       return { ok: false as const, error }
@@ -236,8 +243,8 @@ export const startBatch = aiMutation({
       await beginIntake(ctx, ownerId, {
         files: [f],
         batchId,
-        accountId: args.accountId,
-        hint: args.hint,
+        accountId: f.accountId ?? args.accountId,
+        hint: f.hint ?? args.hint,
         delayMs: paidRead([f]) ? paid++ * BATCH_STAGGER_MS : 0,
       })
     }
@@ -2297,7 +2304,7 @@ async function applyHistoryChunk(
 async function finishBatch(
   ctx: MutationCtx,
   b: Doc<'batches'>,
-  applied: { intakes: number; rows: number; accounts: number },
+  applied: NonNullable<Doc<'batches'>['applied']>,
 ) {
   let extra = 0
   for (const e of b.extras) {
@@ -2317,13 +2324,43 @@ async function finishBatch(
     })
     extra++
   }
-  const left = (await batchIntakes(ctx, b.ownerId, b._id)).some(
-    (i) => i.status !== 'done',
-  )
+  const all = await batchIntakes(ctx, b.ownerId, b._id)
+  const left = all.some((i) => i.status !== 'done')
+  /* The check after save (6 Dec): a history that would leave a company
+     at other shares than the account's is taken back for it. */
+  const byAccount = []
+  for (const x of applied.byAccount ?? []) {
+    const histories = all.filter(
+      (i) =>
+        i.accountId === x.accountId &&
+        i.status === 'done' &&
+        i.historyTrades !== undefined,
+    )
+    const back = await takeBackDoubles(ctx, b.ownerId, x.accountId, histories)
+    byAccount.push(
+      back.doubled.length === 0
+        ? x
+        : {
+            ...x,
+            doubled: back.doubled,
+            rows: Math.max(0, x.rows - back.removed),
+            ...(x.trades === undefined
+              ? {}
+              : { trades: Math.max(0, x.trades - back.removed) }),
+            ...(x.names === undefined
+              ? {}
+              : { names: x.names.filter((n) => !back.symbols.includes(n)) }),
+          },
+    )
+  }
   await ctx.db.patch(b._id, {
     status: left ? 'open' : 'done',
     extras: [],
-    applied: { ...applied, rows: applied.rows + extra },
+    applied: {
+      ...applied,
+      rows: applied.rows + extra,
+      ...(applied.byAccount ? { byAccount } : {}),
+    },
     appliedAt: Date.now(),
   }) /* Flow (3 Oct): new statements can show a bill coming round — it goes
      onto its day with no question. */

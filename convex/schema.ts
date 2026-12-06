@@ -1579,6 +1579,18 @@ export default defineSchema({
               trades: v.optional(v.number()),
               positions: v.optional(v.number()),
               names: v.optional(v.array(v.string())),
+              /* A company the save would have left at other shares than
+                 the account's (6 Dec, docs/specs/2026-12-06-drop-source.md):
+                 its new rows were taken back. Both numbers kept to show. */
+              doubled: v.optional(
+                v.array(
+                  v.object({
+                    name: v.string(),
+                    after: v.number(),
+                    account: v.number(),
+                  }),
+                ),
+              ),
             }),
           ),
         ),

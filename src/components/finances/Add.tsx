@@ -38,6 +38,8 @@ export function AddButton({
   const [open, setOpen] = useState(false)
   const [flight, setFlight] = useState<Flight | null>(null)
   const [step, setStep] = useState<number | null>(null)
+  /* Files on DROP, not read yet: the header lights DROP (6 Dec). */
+  const [picking, setPicking] = useState(false)
   return (
     <span className={`relative inline-flex ${className}`}>
       <button
@@ -63,7 +65,13 @@ export function AddButton({
         title="add"
         wide
         glide
-        header={step ? <StepStrip step={step} /> : null}
+        header={
+          step ? (
+            <StepStrip step={step} />
+          ) : picking ? (
+            <StepStrip step={0} />
+          ) : null
+        }
         onClose={() => setOpen(false)}
         guard={flight ? GUARD[flight] : null}
       >
@@ -75,7 +83,11 @@ export function AddButton({
             onStep={setStep}
             dropArea={(onStarted, onBusy) => (
               <>
-                <AddDrop onStarted={onStarted} onBusy={onBusy} />
+                <AddDrop
+                  onStarted={onStarted}
+                  onBusy={onBusy}
+                  onPicking={setPicking}
+                />
                 <AddRows />
               </>
             )}

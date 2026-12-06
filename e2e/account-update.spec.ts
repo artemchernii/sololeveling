@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { anyApi } from 'convex/server'
 
-import { activoCsv, revolutCsv, start, testClient } from './helpers'
+import { activoCsv, revolutCsv, start, testClient, readDrop } from './helpers'
 
 const shot = (name: string) => ({ path: `e2e/screens/${name}.png` })
 
@@ -52,6 +52,7 @@ test('a file from UPDATE: the steps in the header, checked, saving…, landed, c
     mimeType: 'text/csv',
     buffer: revolutCsv(days),
   })
+  await readDrop(page)
   /* The many-files check, not the old one-file one. */
   const apply = sheet.getByRole('button', { name: /apply 1 account/ })
   await expect(apply).toBeVisible()
@@ -137,6 +138,7 @@ test("another account's unfinished drop: UPDATE on Cash is Cash's, ADD keeps the
     mimeType: 'text/csv',
     buffer: revolutCsv(days),
   })
+  await readDrop(page)
   await expect(
     revolut.getByRole('button', { name: /apply 1 account/ }),
   ).toBeVisible()
@@ -222,6 +224,7 @@ test('phone width: the window fits, the steps take their own line', async ({
     mimeType: 'text/csv',
     buffer: revolutCsv(days),
   })
+  await readDrop(page)
   await expect(
     sheet.getByRole('button', { name: /apply 1 account/ }),
   ).toBeVisible()
@@ -248,6 +251,7 @@ test("another account's file on UPDATE: asked which account, not saved until pic
     mimeType: 'text/csv',
     buffer: activoCsv(days),
   })
+  await readDrop(page)
   const ask = sheet.getByTestId('whose-file')
   await expect(ask.getByText('Which account is this file for?')).toBeVisible()
   await expect(
@@ -279,6 +283,7 @@ test("another account's file, kept on the account UPDATE was pressed on", async 
     mimeType: 'text/csv',
     buffer: activoCsv(days),
   })
+  await readDrop(page)
   const ask = sheet.getByTestId('whose-file')
   await ask.getByRole('button', { name: 'Revolut' }).click()
   await expect(sheet.getByText('activobank.csv → Revolut.')).toBeVisible()
@@ -300,6 +305,7 @@ test('landed: ROWS opens what the file brought, and hides it again', async ({
     mimeType: 'text/csv',
     buffer: revolutCsv(days),
   })
+  await readDrop(page)
   await sheet.getByRole('button', { name: /apply 1 account/ }).click()
   await expect(sheet.getByText('Revolut is up to date')).toBeVisible()
   await expect(sheet.getByText('Pingo Doce')).toHaveCount(0)

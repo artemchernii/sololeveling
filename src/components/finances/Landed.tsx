@@ -33,6 +33,8 @@ export type LandedAccount = {
   what?: string
   /** The files that brought it: ROWS opens what they saved. */
   files?: Array<Id<'intakes'>>
+  /** Companies the check after save took back (6 Dec): both numbers. */
+  doubled?: Array<{ name: string; after: number; account: number }>
 }
 
 export function AccountsLanded({
@@ -79,17 +81,25 @@ export function AccountsLanded({
       </span>
       <span className="motion-land text-center text-[24px] font-light text-foreground">
         {title ??
-          landedTitle(
-            lines.map((l) => l.account.name),
-            allFresh,
-          )}
+          (lines.some((l) => l.doubled?.length)
+            ? (() => {
+                const count = lines.reduce(
+                  (t, l) => t + (l.doubled?.length ?? 0),
+                  0,
+                )
+                return `${count} not saved`
+              })()
+            : landedTitle(
+                lines.map((l) => l.account.name),
+                allFresh,
+              ))}
       </span>
       <div className="flex w-full max-w-xl flex-col gap-1.5">
         {lines.map((l, i) => (
           <div
             key={l.accountId}
             style={{ animationDelay: `${200 + i * 80}ms` }}
-            className="motion-arrive flex flex-col gap-2 rounded-[14px] bg-lift/[0.04] px-3.5 py-3 ring-1 ring-lift/[0.08] ring-inset"
+            className={`motion-arrive flex flex-col gap-2 rounded-[14px] bg-lift/[0.04] px-3.5 py-3 ring-1 ring-inset ${l.doubled?.length ? 'ring-state-danger/40' : 'ring-lift/[0.08]'}`}
           >
             <div className="flex items-center gap-3">
               <AccountLogo
@@ -131,6 +141,7 @@ export function AccountsLanded({
                 </button>
               ) : null}
             </div>
+            {l.doubled?.length ? <NotSaved rows={l.doubled} /> : null}
             {open === l.accountId && l.files ? (
               <LandedRows files={l.files} />
             ) : null}
@@ -155,6 +166,38 @@ export function AccountsLanded({
       >
         {children}
       </div>
+    </div>
+  )
+}
+
+const SHARES = new Intl.NumberFormat('en', { maximumFractionDigits: 4 })
+
+/* A company whose new rows were taken back: the app's shares with them
+   beside the account's (6 Dec, docs/specs/2026-12-06-drop-source.md). */
+function NotSaved({ rows }: { rows: NonNullable<LandedAccount['doubled']> }) {
+  return (
+    <div data-testid="not-saved" className="flex flex-col gap-1.5 pl-[42px]">
+      {rows.map((r) => (
+        <div
+          key={r.name}
+          className="motion-land flex flex-wrap items-center gap-x-3 gap-y-1"
+        >
+          <span className="min-w-0 flex-1 truncate text-[13px] text-ink-100">
+            {r.name}
+          </span>
+          <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink-500 uppercase">
+            after save{' '}
+            <span className="text-state-danger">{SHARES.format(r.after)}</span>
+          </span>
+          <span className="font-mono text-[10.5px] tracking-[0.12em] text-ink-500 uppercase">
+            in the account{' '}
+            <span className="text-ink-200">{SHARES.format(r.account)}</span>
+          </span>
+          <span className="motion-pulse rounded-full bg-state-danger/13 px-2 py-0.5 font-mono text-[10px] tracking-[0.12em] text-state-danger uppercase">
+            not saved
+          </span>
+        </div>
+      ))}
     </div>
   )
 }

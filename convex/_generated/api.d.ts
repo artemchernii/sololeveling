@@ -63,6 +63,7 @@ import type * as fileNotice from "../fileNotice.js";
 import type * as fileTrades from "../fileTrades.js";
 import type * as files_batch from "../files/batch.js";
 import type * as files_batchShape from "../files/batchShape.js";
+import type * as files_doubles from "../files/doubles.js";
 import type * as files_review from "../files/review.js";
 import type * as files_shared from "../files/shared.js";
 import type * as files_write from "../files/write.js";
@@ -208,6 +209,7 @@ declare const fullApi: ApiFromModules<{
   fileTrades: typeof fileTrades;
   "files/batch": typeof files_batch;
   "files/batchShape": typeof files_batchShape;
+  "files/doubles": typeof files_doubles;
   "files/review": typeof files_review;
   "files/shared": typeof files_shared;
   "files/write": typeof files_write;

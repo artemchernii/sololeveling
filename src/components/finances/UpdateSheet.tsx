@@ -43,6 +43,8 @@ export function UpdateSheet({
   const links = useQuery(api.bank.links, account ? {} : 'skip')
   const [flight, setFlight] = useState<Flight | null>(null)
   const [step, setStep] = useState<number | null>(null)
+  /* Files on DROP, not read yet: the header lights DROP (6 Dec). */
+  const [picking, setPicking] = useState(false)
   /* A typed number landed: the tick alone, then it closes. */
   const [typed, setTyped] = useState(false)
   useEffect(() => setTyped(false), [account?._id])
@@ -60,7 +62,13 @@ export function UpdateSheet({
       onClose={onClose}
       wide={!noFile}
       glide
-      header={step ? <StepStrip step={step} /> : null}
+      header={
+        step ? (
+          <StepStrip step={step} />
+        ) : picking ? (
+          <StepStrip step={0} />
+        ) : null
+      }
       guard={flight ? GUARD[flight] : null}
     >
       {account ? (
@@ -77,6 +85,7 @@ export function UpdateSheet({
                   accountId={account._id}
                   onStarted={onStarted}
                   onBusy={onBusy}
+                  onPicking={setPicking}
                 />
               )}
               {fileOnly ? null : link ? (

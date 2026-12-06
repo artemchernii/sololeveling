@@ -7,7 +7,9 @@
 
    A statement's own rows sit inside its closing reading (they are what
    made it), so a row read off a file within GRACE after a reading counts
-   as before it — the rule balances already follow (aggregate.movedSince). */
+   as before it — the rule balances already follow (aggregate.movedSince).
+   A bank's own answer (a sync) is a balance at that moment, not a closing
+   one: a file row dated after it counts after it (6 Dec). */
 
 import { BOOKED_LATER_MS, reach } from './balanceRule'
 import type { RuleRow } from './balanceRule'
@@ -20,11 +22,15 @@ export type Reading = {
   /** Money the bank showed as pending with this balance, signed — the
       balance has it taken off, no row itemises it yet. */
   pending?: number
+  /** The bank's own answer at that moment, not a statement's closing
+      balance: no row dated after it sits inside it. */
+  sync?: boolean
 }
 export type Move = { at: number; cents: number; fromFile: boolean }
 
 const after = (m: Move, r: Reading) =>
-  m.at > r.at && !(m.fromFile && m.at <= r.at + HISTORY_GRACE_MS)
+  m.at > r.at &&
+  !(r.sync !== true && m.fromFile && m.at <= r.at + HISTORY_GRACE_MS)
 
 export function balanceSeries(
   dayEnds: ReadonlyArray<number>,
@@ -157,6 +163,24 @@ export function balanceChecks(
         : null,
       pendingPart: r.pendingTo === null ? null : r.pendingTo / 100,
     })
+  }
+  /* Money the bank booked on the other side of a balance than the rows'
+     day says (6 Dec: two card payments in the morning balance of their
+     day, the rows dated at noon): a gap and the
+     same gap back within BOOKED_LATER_MS are one thing, and add up. */
+  for (let i = 0; i < checks.length; i++) {
+    const a = checks[i]
+    if (a.missing === 0) continue
+    const j = checks.findIndex(
+      (b, k) =>
+        k > i &&
+        b.missing !== 0 &&
+        Math.round((a.missing + b.missing) * 100) === 0 &&
+        b.to - a.to <= BOOKED_LATER_MS,
+    )
+    if (j < 0) continue
+    checks[i] = { ...a, missing: 0 }
+    checks[j] = { ...checks[j], missing: 0 }
   }
   return checks
 }

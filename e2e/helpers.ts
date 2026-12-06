@@ -124,3 +124,16 @@ export async function showTrades(position: Locator): Promise<void> {
   const tab = position.getByRole('tab', { name: /buys and sells/i })
   if ((await tab.count()) > 0) await tab.click()
 }
+
+/** DROP (6 Dec): the files dropped show whose they are first. A file
+    with no account is sent as Other, then READ. */
+export async function readDrop(page: Page) {
+  const step = page.getByTestId('drop-files')
+  await step.waitFor()
+  const pick = step.getByRole('button', { name: '? PICK' })
+  while ((await pick.count()) > 0) {
+    await pick.first().click()
+    await step.getByRole('button', { name: 'Other', exact: true }).click()
+  }
+  await step.getByRole('button', { name: /^read \d+$/ }).click()
+}

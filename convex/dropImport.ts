@@ -54,3 +54,18 @@ export const logs = internalMutation({
     return { removed }
   },
 })
+
+/* A row's other side taken off (6 Dec: Trade Republic's +500 top-up was
+   given a Revolut side Revolut's balance never had). The row stays, with
+   no account named as where it came from. Internal. */
+export const unpair = internalMutation({
+  args: { logId: v.id('logs') },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const log = await ctx.db.get(args.logId)
+    if (log === null || log.meta === undefined) return null
+    const { otherAccountId: _o, pairOf: _p, ...meta } = log.meta
+    await ctx.db.patch(log._id, { meta })
+    return null
+  },
+})

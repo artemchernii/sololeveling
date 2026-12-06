@@ -10,6 +10,7 @@ const row = (over: Partial<HoldingRow> = {}): HoldingRow => ({
   paid: 100,
   status: 'match',
   seenAt: 1,
+  shares: 5,
   gap: 0,
   notSeen: false,
   priceAsOf: null,
@@ -57,16 +58,13 @@ describe('holdingLine', () => {
     })
   })
 
-  it('names a missing buy or sell in shares', () => {
+  it('puts the files and the account side by side', () => {
     expect(
       holdingLine(row({ status: 'gap', gap: 2 }), 'Trading 212', day),
-    ).toEqual({
-      text: 'Trading 212: 2 shares more than in the files. A buy is missing.',
-      warn: true,
-    })
+    ).toEqual({ text: '3 in the files · 5 in Trading 212', warn: true })
     expect(
       holdingLine(row({ status: 'over', gap: -1 }), 'Trading 212', day)?.text,
-    ).toBe('Files: 1 share more than in Trading 212. A sale is missing.')
+    ).toBe('6 in the files · 5 in Trading 212')
   })
 
   it('warns when the latest upload no longer has it', () => {

@@ -14,6 +14,8 @@ export type HoldingRow = {
   paid: number | null
   status: 'trades' | 'match' | 'screen' | 'gap' | 'over'
   seenAt: number | null
+  /** What the account holds now; with `gap`, what the files hold. */
+  shares: number
   gap: number
   notSeen: boolean
   priceAsOf: number | null
@@ -56,8 +58,6 @@ export function unitOf(
 }
 
 const amount = (n: number) => String(Number(Math.abs(n).toFixed(6)))
-const shares = (n: number) =>
-  `${amount(n)} ${Math.abs(n) === 1 ? 'share' : 'shares'}`
 
 export function holdingLine(
   row: HoldingRow,
@@ -80,14 +80,12 @@ export function holdingLine(
   /* A coin's amount is its statement's closing amount (4 Oct), so a
      difference with its trades changes nothing he sees. */
   if (kindOf(row) === 'crypto' || metalOf(row.symbol)) return null
-  if (row.status === 'gap')
+  /* Two numbers with their places (6 Dec: "A buy is missing" read as a
+     fault in his account, when the account was right and the files were
+     the ones short — the buys before the first file). */
+  if (row.status === 'gap' || row.status === 'over')
     return {
-      text: `${account}: ${shares(row.gap)} more than in the files. A buy is missing.`,
-      warn: true,
-    }
-  if (row.status === 'over')
-    return {
-      text: `Files: ${shares(row.gap)} more than in ${account}. A sale is missing.`,
+      text: `${amount(row.shares - row.gap)} in the files · ${amount(row.shares)} in ${account}`,
       warn: true,
     }
   if (row.status === 'screen' && row.paid === null)

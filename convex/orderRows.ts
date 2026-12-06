@@ -77,9 +77,9 @@ export async function tradeRows(
 export type FileTrade = NonNullable<Doc<'intakes'>['trades']>[number]
 
 /** A broker's cash list already saved an order's money (6 Dec: Trade
-    Republic's "Nebius Group (A) 4 Dec • Sell Order", €163.71, kept as
+    Republic's "Nebius Group (A) 4 Dec • Sell Order", kept as
     money in; the statement then brought the same sale as a trade, and the
-    check counted €163.71 twice). Those rows, for `orderCash`. */
+    check counted the sale twice). Those rows, for `orderCash`. */
 export async function orderLogs(
   ctx: QueryCtx,
   ownerId: string,

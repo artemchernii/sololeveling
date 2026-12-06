@@ -2,7 +2,13 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { anyApi } from 'convex/server'
 
-import { bigRevolutCsv, revolutCsv, start, testClient } from './helpers'
+import {
+  bigRevolutCsv,
+  revolutCsv,
+  start,
+  testClient,
+  readDrop,
+} from './helpers'
 
 const shot = (name: string) => ({ path: `e2e/screens/${name}.png` })
 
@@ -82,6 +88,7 @@ test('the same statement twice: the second time there is nothing to save', async
   }
   const sheet = await open(page)
   await page.locator('input[type=file]').setInputFiles([file])
+  await readDrop(page)
   await sheet.getByRole('button', { name: /apply 1 account/ }).click()
   await expect(sheet.getByText('2 movements added')).toBeVisible()
   await sheet.getByRole('button', { name: 'done' }).click()
@@ -89,6 +96,7 @@ test('the same statement twice: the second time there is nothing to save', async
 
   await page.getByRole('button', { name: 'add', exact: true }).first().click()
   await page.locator('input[type=file]').setInputFiles([file])
+  await readDrop(page)
   await expect(
     sheet.getByText(
       'Everything in this file is already in. There is nothing to save.',
@@ -117,6 +125,7 @@ test('a longer statement over a shorter one: only the new days are added', async
       buffer: revolutCsv(days),
     },
   ])
+  await readDrop(page)
   await sheet.getByRole('button', { name: /apply 1 account/ }).click()
   await expect(sheet.getByText('2 movements added')).toBeVisible()
   await sheet.getByRole('button', { name: 'done' }).click()
@@ -130,6 +139,7 @@ test('a longer statement over a shorter one: only the new days are added', async
       buffer: revolutCsv(days, 3),
     },
   ])
+  await readDrop(page)
   await expect(sheet.getByText('3 new', { exact: true })).toBeVisible()
   await expect(sheet.getByText('5 already added')).toBeVisible()
   await page.waitForTimeout(700)
@@ -147,6 +157,7 @@ test('a longer statement over a shorter one: only the new days are added', async
       buffer: revolutCsv(days, 3),
     },
   ])
+  await readDrop(page)
   await expect(
     sheet.getByText(/is already in\. There is nothing to save\./),
   ).toBeVisible()
@@ -264,6 +275,7 @@ test('a big file: saving shows at once, and the landing says what came in', asyn
       buffer: bigRevolutCsv(days, 150),
     },
   ])
+  await readDrop(page)
   await sheet.getByRole('button', { name: /apply 1 account/ }).click()
   await expect(sheet.getByText('saving…')).toBeVisible()
   await expect(sheet.getByText('Revolut is up to date')).toBeVisible()

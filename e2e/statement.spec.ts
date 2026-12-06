@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { activoCsv, revolutCsv, start } from './helpers'
+import { activoCsv, revolutCsv, start, readDrop } from './helpers'
 
 /* What broke on 5 Oct, pressed the way he presses it — on mock data. */
 
@@ -32,6 +32,7 @@ test('a Revolut CSV: read, checked, added — and it lands', async ({ page }) =>
     mimeType: 'text/csv',
     buffer: revolutCsv(days),
   })
+  await readDrop(page)
 
   /* The window ADD opens, named for the account (11 Oct): one line an
      account, what is new against what was already added. */
@@ -100,6 +101,7 @@ test('a bulk upload lands one line an account', async ({ page }) => {
       buffer: activoCsv(days),
     },
   ])
+  await readDrop(page)
   const sheet = page.getByRole('dialog')
   await sheet.getByRole('button', { name: /apply 2 accounts/ }).click()
   await expect(sheet.getByText('2 accounts up to date')).toBeVisible()

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery } from 'convex-helpers/react/cache/hooks'
 import {
   ArrowDownToLine,
-  ImageIcon,
   Check,
   FileUp,
   Landmark,
@@ -13,13 +12,14 @@ import type { LucideIcon } from 'lucide-react'
 
 import { api } from '../../../convex/_generated/api'
 import type { Id } from '../../../convex/_generated/dataModel'
-import { FIELD, PILL_LOUD, PILL_QUIET } from '@/components/finances/bits'
 import { useBatchUpload } from '@/components/finances/BulkParts'
+import { DropFiles } from '@/components/finances/DropFiles'
+import type { DropPick } from '@/components/finances/DropFiles'
 import { AccountLogo } from '@/components/finances/Logo'
 import { agoLabel } from '@/lib/format'
 import { freshness } from '@/lib/freshness'
 import type { PocketTime } from '@/lib/freshness'
-import { MAX_BATCH_FILES } from '@/lib/intake'
+import { MAX_BATCH_FILES, readableFile } from '@/lib/intake'
 
 /* The + sheet as it opens (27 Sep; design/treasury-mockup/add-empty.html,
    approved). Artem found it bare. It is filled with what is true about his
@@ -91,11 +91,9 @@ export function AddDrop({
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  /* Screenshots wait for a line from him first (27 Sep: a Trade Republic
-     screen said only "Wealth", and the reader could not tell whose). The
-     line is optional — read it without one and nothing changes. */
+  /* Every drop shows its files first, each with whose it is and what it
+     is (6 Dec, DROP in docs/specs/2026-12-06-drop-source.md). */
   const [waiting, setWaiting] = useState<Array<File> | null>(null)
-  const [hint, setHint] = useState('')
   useEffect(() => {
     onBusy?.(busy)
     return () => onBusy?.(false)
@@ -118,20 +116,16 @@ export function AddDrop({
 
   function send(files: Array<File>) {
     if (files.length === 0) return
-    /* A tapped account already says whose it is. */
-    if (
-      forAccount.current === undefined &&
-      files.some((f) => f.type.startsWith('image/'))
-    ) {
-      setError(null)
-      setHint('')
-      setWaiting(files)
+    const bad = files.find((f) => readableFile(f.type, f.name) === null)
+    if (bad) {
+      setError(`${bad.name} is not a PDF, a CSV or a screenshot.`)
       return
     }
-    void read(files)
+    setError(null)
+    setWaiting(files)
   }
 
-  async function read(files: Array<File>, words?: string) {
+  async function read(files: Array<File>, picks: Array<DropPick>) {
     setBusy(true)
     setError(null)
     try {
@@ -140,7 +134,7 @@ export function AddDrop({
       onStarted(
         await upload(files, undefined, {
           accountId: forAccount.current,
-          hint: words,
+          each: picks,
         }),
       )
       setWaiting(null)
@@ -177,13 +171,16 @@ export function AddDrop({
         }`}
       >
         {waiting ? (
-          <NoteStep
+          <DropFiles
             files={waiting}
-            hint={hint}
+            forAccount={forAccount.current}
             busy={busy}
-            onHint={setHint}
-            onBack={() => setWaiting(null)}
-            onRead={() => void read(waiting, hint)}
+            sent={sent}
+            onBack={() => {
+              forAccount.current = accountId
+              setWaiting(null)
+            }}
+            onRead={(picks) => void read(waiting, picks)}
           />
         ) : (
           <>
@@ -375,76 +372,6 @@ function LastLine({
       ) : (
         <span>no files yet · the first file creates the account</span>
       )}
-    </div>
-  )
-}
-
-/* A screenshot dropped: what it is, in his words, before it is read. */
-function NoteStep({
-  files,
-  hint,
-  busy,
-  onHint,
-  onBack,
-  onRead,
-}: {
-  files: Array<File>
-  hint: string
-  busy: boolean
-  onHint: (s: string) => void
-  onBack: () => void
-  onRead: () => void
-}) {
-  return (
-    <div className="motion-arrive flex w-full max-w-[520px] flex-col gap-3">
-      <span className="flex items-center gap-2 text-[13px] text-ink-200">
-        <ImageIcon className="size-4 text-lav-300" />
-        <span className="truncate">{files[0]?.name}</span>
-        {files.length > 1 ? (
-          <span className="font-mono text-[10.5px] text-ink-500">
-            +{files.length - 1}
-          </span>
-        ) : null}
-      </span>
-      <label className={`${FIELD} flex items-center gap-2`}>
-        <span className="shrink-0 font-mono text-[10.5px] text-ink-500">
-          what is it?
-        </span>
-        <input
-          autoFocus
-          value={hint}
-          onChange={(e) => onHint(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !busy) onRead()
-          }}
-          maxLength={200}
-          placeholder="Trade Republic portfolio · optional"
-          aria-label="What the screenshot is"
-          className="w-full bg-transparent focus:outline-none"
-        />
-      </label>
-      <span className="text-[12px] text-ink-500">
-        Screenshots often show no bank name. Name the account, or leave empty.
-      </span>
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={onBack}
-          disabled={busy}
-          className={`${PILL_QUIET} flex-1 justify-center py-2.5`}
-        >
-          back
-        </button>
-        <button
-          type="button"
-          onClick={onRead}
-          disabled={busy}
-          className={`${PILL_LOUD} flex-[2] justify-center py-2.5`}
-        >
-          {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
-          {busy ? 'uploading…' : 'read it'}
-        </button>
-      </div>
     </div>
   )
 }

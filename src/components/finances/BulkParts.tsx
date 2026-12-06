@@ -160,7 +160,12 @@ export function useBatchUpload() {
     files: Array<File>,
     batchId?: Id<'batches'>,
     /* Whose they are, and his words about a screenshot. */
-    opts: { accountId?: Id<'accounts'>; hint?: string } = {},
+    opts: {
+      accountId?: Id<'accounts'>
+      hint?: string
+      /* Per file, as the drop step shows it (6 Dec). */
+      each?: ReadonlyArray<{ accountId?: Id<'accounts'>; hint?: string }>
+    } = {},
   ): Promise<Id<'batches'>> {
     if (files.length > MAX_BATCH_FILES)
       throw new Error(`At most ${MAX_BATCH_FILES} files in one update.`)
@@ -190,10 +195,16 @@ export function useBatchUpload() {
           contentType: type,
           name: file.name,
           size: file.size,
+          ...opts.each?.[stored.length],
         })
         setSent({ done: stored.length, of: files.length })
       }
-      const r = await start({ files: stored, batchId, ...opts })
+      const r = await start({
+        files: stored,
+        batchId,
+        accountId: opts.accountId,
+        hint: opts.hint,
+      })
       if (!r.ok) throw new Error(r.error)
       return r.batchId
     } finally {

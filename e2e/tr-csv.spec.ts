@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { anyApi } from 'convex/server'
 
-import { start, testClient } from './helpers'
+import { start, testClient, readDrop } from './helpers'
 
 const shot = (name: string) => ({ path: `e2e/screens/${name}.png` })
 
@@ -40,6 +40,7 @@ test('a Trade Republic export: its dividend and its buy, read and saved', async 
     mimeType: 'text/csv',
     buffer: trCsv(days),
   })
+  await readDrop(page)
   const apply = sheet.getByRole('button', { name: /apply 1 account/ })
   await expect(apply).toBeVisible({ timeout: 30_000 })
   await expect(sheet.getByText('1 new', { exact: true })).toBeVisible()

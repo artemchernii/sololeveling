@@ -793,8 +793,8 @@ export function findDuplicates(
       ).length
       const gap = Math.abs(e.occurredAt - r.occurredAt)
       /* A top-up printed with its card fee on one statement and without
-         on the next (6 Dec: "Apple Pay Top up" at 505.20, then "Apple Pay
-         top-up" at 500 — saved twice): money in, the same name letter
+         on the next (6 Dec: "Apple Pay Top up" with the fee, then "Apple Pay
+         top-up" without — saved twice): money in, the same name letter
          for letter, the same day, 2% apart at most. The other way, a
          file's sent-and-fee pair, is topUpShape's (review.ts). */
       const feeApart =

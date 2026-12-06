@@ -68,7 +68,7 @@ test('a drop is taken back: its trades only, nothing else', async () => {
 })
 
 test('a fraction of a share to six places marks one trade', () => {
-  expect(fractional(16.23489914)).toBe(true)
+  expect(fractional(12.34567891)).toBe(true)
   expect(fractional(2.5)).toBe(false)
   expect(fractional(10)).toBe(false)
 })

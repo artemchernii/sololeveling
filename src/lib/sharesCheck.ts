@@ -67,7 +67,8 @@ type History = ReturnType<typeof historySums>
  * Several files of one account as one history (6 Dec): his Trading 212
  * exports stop at 12 months, so 2025 and 2026 came as two files, and
  * each checked alone read every 2026 sale as missing. One company is one
- * line however many files name it — by its ISIN, else its name.
+ * line however many files name it — by its name, as one file groups it
+ * (his ASML is two listings under one name), else by its ISIN.
  */
 export function mergeHistories(list: ReadonlyArray<History>): History {
   const to = Math.max(
@@ -81,10 +82,13 @@ export function mergeHistories(list: ReadonlyArray<History>): History {
   const by = new Map<string, HistorySum>()
   for (const h of list)
     for (const x of h.sums) {
-      const key = x.isin ?? x.name
-      const s = by.get(key)
+      const s =
+        by.get(x.name) ??
+        (x.isin === undefined
+          ? undefined
+          : [...by.values()].find((y) => y.isin === x.isin))
       if (!s) {
-        by.set(key, { ...x, late: [...x.late] })
+        by.set(x.name, { ...x, late: [...x.late] })
         continue
       }
       s.net = round(s.net + x.net)

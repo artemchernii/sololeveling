@@ -168,6 +168,14 @@ describe('mergeHistories', () => {
     ])
   })
 
+  test('one name on two listings is one company', () => {
+    const a = historySums([{ ...row('ASML', 'buy', 0.06, 300), isin: 'US1' }])
+    const b = historySums([{ ...row('ASML', 'sell', 0.06, 20), isin: 'NL1' }])
+    expect(mergeHistories([a, b]).sums.map((x) => [x.name, x.net])).toEqual([
+      ['ASML', 0],
+    ])
+  })
+
   test('no files: an empty history', () => {
     expect(mergeHistories([])).toEqual({ sums: [], from: null, to: null })
   })

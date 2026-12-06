@@ -32,6 +32,9 @@ test('a known CSV fills itself in; a PDF is picked; READ only when all have an a
     },
   ])
   const step = page.getByTestId('drop-files')
+  await expect(
+    page.getByTestId('steps').locator('[aria-current=step]'),
+  ).toHaveText('drop')
   const rows = step.getByTestId('drop-file')
   await expect(rows).toHaveCount(2)
   await expect(rows.nth(0)).toContainText('Trade Republic· ACCOUNT CSV')

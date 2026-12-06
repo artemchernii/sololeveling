@@ -74,6 +74,7 @@ function filledBy(pockets: ReadonlyArray<PocketTime>): string {
 export function AddDrop({
   onStarted,
   onBusy,
+  onPicking,
   accountId,
 }: {
   /** The account UPDATE was pressed on: every file here is its. */
@@ -81,6 +82,8 @@ export function AddDrop({
   onStarted: (batchId: Id<'batches'>) => void
   /** Told while files go up, so the sheet asks before it closes. */
   onBusy?: (busy: boolean) => void
+  /** Told while dropped files wait on DROP, so the header lights it. */
+  onPicking?: (picking: boolean) => void
 }) {
   const data = useQuery(api.aggregate.balances, {})
   const last = useQuery(api.intake.lastRead, accountId ? 'skip' : {})
@@ -98,6 +101,11 @@ export function AddDrop({
     onBusy?.(busy)
     return () => onBusy?.(false)
   }, [busy, onBusy])
+  const picking = waiting !== null
+  useEffect(() => {
+    onPicking?.(picking)
+    return () => onPicking?.(false)
+  }, [picking, onPicking])
 
   const now = Date.now()
   const accounts = (data?.accounts ?? [])

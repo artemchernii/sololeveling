@@ -72,3 +72,25 @@ test('a fraction of a share to six places marks one trade', () => {
   expect(fractional(2.5)).toBe(false)
   expect(fractional(10)).toBe(false)
 })
+
+test('rows a drop wrote twice are taken out, the rest stay', async () => {
+  const t = convexTest(schema, modules)
+  const ids = await t.run(async (ctx) => {
+    const row = (value: number) =>
+      ctx.db.insert('logs', {
+        ownerId: ME,
+        area: 'money',
+        kind: 'move',
+        value,
+        unit: 'eur',
+        occurredAt: 1,
+        text: 'Top-up',
+      })
+    return [await row(200), await row(-200), await row(202.02)]
+  })
+  expect(
+    await t.mutation(internal.dropImport.logs, { logIds: ids.slice(0, 2) }),
+  ).toEqual({ removed: 2 })
+  const left = await t.run((ctx) => ctx.db.query('logs').collect())
+  expect(left.map((l) => l.value)).toEqual([202.02])
+})

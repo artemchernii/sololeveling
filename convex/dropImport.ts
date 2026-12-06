@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 
 import { internalMutation } from './_generated/server'
 import { slotsOf, syncLedgers } from './ledgers'
+import { unlinkSheets } from './vault'
 
 /* A drop's trades taken back (6 Dec): his two Trading 212 files went in
    with pound and dollar prices saved as euros, and 687 trades beside the
@@ -30,6 +31,25 @@ export const run = internalMutation({
          were gone and his holdings still read double). */
       await syncLedgers(ctx, intake.ownerId, slotsOf(gone))
       removed += gone.length
+    }
+    return { removed }
+  },
+})
+
+/* Rows a drop wrote twice (6 Dec: two Trade Republic top-ups saved again
+   at what arrived, each with its Revolut side). Both sides of a pair are
+   given, so neither keeps a link to a row that is gone. Internal. */
+export const logs = internalMutation({
+  args: { logIds: v.array(v.id('logs')) },
+  returns: v.object({ removed: v.number() }),
+  handler: async (ctx, args) => {
+    let removed = 0
+    for (const id of args.logIds) {
+      const log = await ctx.db.get(id)
+      if (log === null) continue
+      await unlinkSheets(ctx, log.ownerId, log._id)
+      await ctx.db.delete(log._id)
+      removed++
     }
     return { removed }
   },

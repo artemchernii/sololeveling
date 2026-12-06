@@ -100,16 +100,20 @@ export function Opt({
   loud = false,
   disabled = false,
   onClick,
+  label,
   children,
 }: {
   loud?: boolean
   disabled?: boolean
   onClick: () => void
+  /** A name for the press when its words are a short badge. */
+  label?: string
   children: ReactNode
 }) {
   return (
     <button
       type="button"
+      aria-label={label}
       disabled={disabled}
       onClick={onClick}
       className={`motion-press inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-1.5 text-[12.5px] ring-1 transition-colors ring-inset disabled:opacity-50 ${

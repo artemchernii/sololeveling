@@ -7,7 +7,8 @@ import { fileTrade, fileTrades } from './fileTrades'
 import { findFor } from './recurring'
 import { leftKey, notSaved } from './sharesCheck'
 import { euroRateAt } from './money'
-import { TR_CSV_READER } from '../src/lib/trCsv'
+import { countHistorySaved } from './files/historySaved'
+import { isCodeReader } from '../src/lib/readers'
 import { inStatement, tradedAs, tradedInstruments } from './holdingsKnown'
 import { holdingsTotal } from '../src/lib/holdingsTotal'
 import { internal } from './_generated/api'
@@ -313,7 +314,8 @@ async function beginIntake(
             (i.status === 'ready' || i.status === 'done') &&
             i.kind !== undefined &&
             i.reader === READER_VERSION &&
-            i.model !== TR_CSV_READER &&
+            /* A code reader reads again: a fix to it reaches the next drop. */
+            !isCodeReader(i.model) &&
             /* Read before a statement's orders were split out as
                trades (27 Sep): read it again, once. */
             !hasTradeRows(i.transactions ?? []),
@@ -357,6 +359,7 @@ async function beginIntake(
         .take(HISTORY_TRADES)
       for (const { _id, _creationTime, ...r } of rows)
         await ctx.db.insert('intakeTrades', { ...r, intakeId })
+      await countHistorySaved(ctx, intakeId)
       await joinUpdate(ctx, ownerId, intakeId)
     }
     return intakeId
@@ -644,6 +647,7 @@ export const setAccount = mutation({
     await ownedIntake(ctx, ownerId, args.intakeId)
     await ownedAccount(ctx, ownerId, args.accountId)
     await ctx.db.patch(args.intakeId, { accountId: args.accountId })
+    await countHistorySaved(ctx, args.intakeId)
     return null
   },
 })
@@ -1391,8 +1395,10 @@ export const finish = internalMutation({
           ? intake.costUsd
           : (intake.costUsd ?? 0) + args.costUsd,
     })
-    if (args.historyTrades !== undefined)
+    if (args.historyTrades !== undefined) {
+      await countHistorySaved(ctx, intake._id)
       await joinUpdate(ctx, intake.ownerId, intake._id)
+    }
     await fileNotice(ctx, intake._id)
     return null
   },

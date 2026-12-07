@@ -10,7 +10,11 @@ import type { Id } from '../_generated/dataModel'
 import { backfillRates } from '../market'
 import { TICKER, Tickers } from './tickers'
 import { finishTrCsv } from './trCsv'
-import { readTrCsv } from '../../src/lib/trCsv'
+import {
+  codeReaderName,
+  keptAsHistory,
+  readKnownCsv,
+} from '../../src/lib/readers'
 import { metalHoldings, metalTicker, metalsTitle } from '../../src/lib/metals'
 import {
   INTAKE_MODEL,
@@ -39,7 +43,7 @@ import {
   parseLayout,
   skippedNote,
 } from '../../src/lib/csvLayout'
-import type { CsvLayout, CsvReading } from '../../src/lib/csvLayout'
+import type { CsvReading } from '../../src/lib/csvLayout'
 import { productIn } from '../../src/lib/institutions'
 import { UNPRICED } from '../../src/lib/market'
 import type { Candidate } from '../../src/lib/market'
@@ -48,13 +52,13 @@ import type { Candidate } from '../../src/lib/market'
    A PDF or a screenshot goes to Claude Haiku 5.5, streamed, and what it
    has found so far is written as it arrives (intake.progress) so the
    screen shows the bank, the rows and the balance landing instead of
-   "Reading…". A CSV is read in code: the model only says which column is
-   which, and that map is remembered for the next export. Every reading
+   "Reading…". A CSV is read in code: one of his banks' exports by its own
+   reader (src/lib/readers, 6 Dec), any other by a column map the model
+   draws once and the app remembers for the next export. Every reading
    records what it cost. Nothing is stored as money here; intake.review and
    the confirms do that. Same key as the Vault: ANTHROPIC_API_KEY. */
 
 /** Rows in one intake row; a longer trade history goes to intakeTrades. */
-const TRADES_INLINE = 300
 const MAX_TRANSACTIONS = 2000
 const FLUSH_MS = 1200
 const BATCH = 400
@@ -476,7 +480,13 @@ async function readCsv(
   spent: { usd: number },
 ) {
   let usedModel = false
-  const readings: Array<{ layout: CsvLayout; reading: CsvReading }> = []
+  let allCode = true
+  const readings: Array<{
+    institution?: string
+    accountTail?: string
+    reading: CsvReading
+    history?: boolean
+  }> = []
 
   for (const [i, file] of job.files.entries()) {
     const name = job.names[i] ?? 'That CSV'
@@ -490,10 +500,12 @@ async function readCsv(
     if (rows.length < 2)
       throw new ReadFailure(`${name} has no rows in it.`, false)
     const [header, ...body] = rows
-    /* Trade Republic's export: money and orders in one file, read in
-       code with no model (src/lib/trCsv.ts). */
-    const tr = readTrCsv(header, body)
-    if (tr !== null) {
+    /* One of his banks' exports: read by its own reader, with no model
+       and no remembered map (src/lib/readers). */
+    const known = readKnownCsv(header, body)
+    /* Trade Republic's: money and orders in one file. */
+    if (known?.source === 'trade-republic') {
+      const tr = known.reading
       if (job.files.length > 1)
         throw new ReadFailure(
           `${name} is a Trade Republic export — drop it on its own.`,
@@ -504,6 +516,23 @@ async function readCsv(
       await finishTrCsv(ctx, intakeId, tr)
       return
     }
+    if (known !== null) {
+      const r = known.reading
+      if (r.transactions.length + r.trades.length + r.splits.length === 0)
+        throw new ReadFailure(
+          r.kind === 'trades'
+            ? `No buys or sells were found in ${name}.`
+            : `No transactions were found in ${name}.`,
+          false,
+        )
+      readings.push({
+        institution: known.institution,
+        reading: r,
+        history: known.history,
+      })
+      continue
+    }
+    allCode = false
     const key = headerKey(header)
 
     let layout = await ctx.runQuery(internal.intake.layoutFor, {
@@ -567,20 +596,24 @@ async function readCsv(
         headerKey: key,
         layout,
       })
-    readings.push({ layout, reading })
+    readings.push({
+      institution: layout.institution,
+      accountTail: layout.accountTail,
+      reading,
+    })
   }
 
-  const kinds = new Set(readings.map((r) => r.layout.kind))
+  const kinds = new Set(readings.map((r) => r.reading.kind))
   if (kinds.size > 1)
     throw new ReadFailure(
       'Those CSVs are a statement and a trade history — drop them one at a time.',
       false,
     )
   const first = readings[0]
-  const institution = first.layout.institution
-  const accountTail = first.layout.accountTail
+  const institution = first.institution
+  const accountTail = first.accountTail
   const merged: CsvReading = {
-    kind: first.layout.kind,
+    kind: first.reading.kind,
     transactions: readings.flatMap((r) => r.reading.transactions),
     trades: readings.flatMap((r) => r.reading.trades),
     splits: readings.flatMap((r) => r.reading.splits),
@@ -607,7 +640,11 @@ async function readCsv(
   ]).size
   const title = csvTitle(institution, merged)
   const note = skippedNote(merged.skipped)
-  const model = usedModel ? INTAKE_MODEL_NAME : 'its remembered columns'
+  const model = usedModel
+    ? INTAKE_MODEL_NAME
+    : allCode && institution
+      ? codeReaderName(institution)
+      : 'its remembered columns'
   await ctx.runMutation(internal.intake.progress, {
     intakeId,
     stage: 'rows',
@@ -682,8 +719,20 @@ async function readCsv(
 
   /* Trades. A short list goes through the usual check, each name matched
      to a ticker; a whole history (his: 3,595 trades since 2020) is kept
-     row by row for its own review. */
-  if (merged.trades.length <= TRADES_INLINE && merged.splits.length === 0) {
+     row by row for its own review, checked by its shares — a Trading 212
+     history always (src/lib/readers keptAsHistory). */
+  const coins = merged.trades.some((t) => t.crypto)
+  if (coins && merged.trades.length > MAX_TRANSACTIONS)
+    throw new ReadFailure(
+      `That CSV has ${merged.trades.length} rows — export a year or less at a time (up to ${MAX_TRANSACTIONS}).`,
+      false,
+    )
+  if (
+    !keptAsHistory(
+      merged,
+      readings.some((r) => r.history),
+    )
+  ) {
     await ctx.runMutation(internal.intake.progress, {
       intakeId,
       stage: 'tickers',
@@ -694,7 +743,9 @@ async function readCsv(
     for (const t of merged.trades)
       trades.push({
         ...t,
-        ...(metalTicker(t.name) ?? (await tickers.find(t.name, t.isin))),
+        ...(t.crypto
+          ? coin(t.name)
+          : (metalTicker(t.name) ?? (await tickers.find(t.name, t.isin)))),
       })
     await ctx.runMutation(internal.intake.finish, {
       intakeId,

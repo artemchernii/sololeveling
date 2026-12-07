@@ -125,6 +125,8 @@ export const batchAccount = v.object({
   /* It does not, and he has not said what to do: apply leaves it. */
   held: v.boolean(),
   trades: v.number(),
+  /* Of those, already saved in the account (a history dropped again). */
+  tradesSaved: v.number(),
   /* A trading history against the account's shares (11 Oct). */
   shares: v.union(sharesValue, v.null()),
   holdings: v.union(

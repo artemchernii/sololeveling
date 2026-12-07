@@ -1,4 +1,4 @@
-import { TR_INSTITUTION } from '../../src/lib/trCsv'
+import { TR_INSTITUTION } from '../../src/lib/readers/tradeRepublic'
 import { orderCash, orderLogs } from '../orderRows'
 import { DAY_MS, MAX_TRADES, keepUntil, sourceOf } from './shared'
 import { learnTails, openSide } from './review'
@@ -436,8 +436,14 @@ export async function writeTrades(
        less the fee's share of the value. */
     const shares =
       t.crypto && t.side === 'buy' ? sharesIn({ ...t, side: 'buy' }) : t.shares
+    /* A split is the change in shares — fewer after a reverse split
+       (7 Dec), saved at €0 so what they cost stays. */
     if (free) {
-      if (!(shares > 0)) throw new ConvexError('That needs a number of shares.')
+      const counted =
+        t.side === 'split'
+          ? Number.isFinite(shares) && shares !== 0
+          : shares > 0
+      if (!counted) throw new ConvexError('That needs a number of shares.')
     } else checkTrade(shares, priceEur)
     /* A file that prints only the ticker (22 Nov: Revolut's "VGWE", his
        VGWE.DE saved with no ISIN) is the held listing of that ticker —
@@ -466,7 +472,10 @@ export async function writeTrades(
         x.importId !== intakeId &&
         x.accountId === account._id &&
         (x.reward ? 'reward' : x.split ? 'split' : x.side) === t.side &&
-        Math.abs(x.shares - shares) < 1e-6 &&
+        (Math.abs(x.shares - shares) < 1e-6 ||
+          /* A coin buy saved before at its whole quantity, fee not taken
+             in coins (6 Dec: Revolut's crypto CSV, model-read). */
+          (t.crypto === true && Math.abs(x.shares - t.shares) < 1e-6)) &&
         /* A fraction of a share to six places is that trade's own mark:
            the price may be in another money or carry its fee (6 Dec:
            Trading 212's file and its sync, €30.80 against £25.71). */

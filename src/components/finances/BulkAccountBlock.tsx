@@ -356,7 +356,13 @@ export function AccountBlock({
         {wasPending > 0 ? <Chip>{wasPending} was pending</Chip> : null}
         {block.trades > 0 && block.shares !== null ? (
           <>
-            <Chip tone="new">{block.trades - open.rows} to save</Chip>
+            <Chip tone="new">
+              {Math.max(0, block.trades - block.tradesSaved - open.rows)} to
+              save
+            </Chip>
+            {block.tradesSaved > 0 ? (
+              <Chip>{block.tradesSaved} already added</Chip>
+            ) : null}
             {open.left.map((l) => (
               <Chip key={l.n}>
                 {l.rows} {l.name} not saved

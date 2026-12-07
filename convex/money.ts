@@ -6,7 +6,7 @@ import { checkTrade, heldShares, upsertInstrument } from './invest'
 import { takeOffUnbooked } from './unbooked'
 import { syncLedgers } from './ledgers'
 import { mutation } from './write'
-import type { MutationCtx } from './_generated/server'
+import type { MutationCtx, QueryCtx } from './_generated/server'
 import type { Doc, Id } from './_generated/dataModel'
 import { ownMoney } from '../src/lib/intake'
 
@@ -139,7 +139,7 @@ export async function euroRate(
  * else the nearest after it when the stored rates start later.
  */
 export async function euroRateAt(
-  ctx: MutationCtx,
+  ctx: QueryCtx | MutationCtx,
   ownerId: string,
   currency: string,
   at: number,
@@ -304,3 +304,34 @@ export const record = mutation({
     return { written: args.lines.length }
   },
 })
+
+/* The broker's cash from a file that printed it per currency (22 Nov:
+   Revolut's statement, a USD part and a EUR part — one cash_eur kept
+   the euros and the dollars were gone). Each line in euros at the
+   stored ECB rate of the file's day (source 4); undefined when no file
+   printed lines, null when a rate is missing — then no cash is saved,
+   never a part of it. */
+export async function cashInEuros(
+  ctx: QueryCtx | MutationCtx,
+  ownerId: string,
+  screens: ReadonlyArray<Doc<'intakes'>>,
+): Promise<number | null | undefined> {
+  const screen = screens.find((i) => (i.cashLines ?? []).length > 0)
+  if (screen === undefined) return undefined
+  let cents = 0
+  for (const l of screen.cashLines ?? []) {
+    let rate: number
+    try {
+      rate = await euroRateAt(
+        ctx,
+        ownerId,
+        l.currency,
+        screen.readAt ?? screen._creationTime,
+      )
+    } catch {
+      return null
+    }
+    cents += Math.round(l.amount * rate * 100)
+  }
+  return cents / 100
+}

@@ -98,3 +98,28 @@ export function tradedAs<
   const k = sameCompany({ name: row.name, isin: row.isin }, traded)
   return k >= 0 ? traded[k] : null
 }
+
+/* What the account holds, by its trades or a saved holding (7 Dec: a
+   Revolut statement read a delisted share with no listing, and a fund
+   under another exchange's ticker — the one held is matched by its ISIN
+   or name first). */
+export async function heldInstruments(
+  ctx: QueryCtx | MutationCtx,
+  ownerId: string,
+  accountId: Id<'accounts'>,
+) {
+  const out = await tradedInstruments(ctx, ownerId, accountId)
+  const seen = new Set(out.map((i) => i._id))
+  for (const h of await ctx.db
+    .query('holdings')
+    .withIndex('by_owner_account', (q) =>
+      q.eq('ownerId', ownerId).eq('accountId', accountId),
+    )
+    .take(500)) {
+    if (seen.has(h.instrumentId)) continue
+    seen.add(h.instrumentId)
+    const i = await ctx.db.get(h.instrumentId)
+    if (i !== null && i.ownerId === ownerId) out.push(i)
+  }
+  return out
+}

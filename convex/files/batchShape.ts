@@ -6,7 +6,7 @@ import { totalValue } from '../holdingsTotal'
 import { transferValue } from '../transferMatch'
 import type { Doc } from '../_generated/dataModel'
 import { tickerBase } from '../../src/lib/market'
-import { completePosition } from '../../src/lib/intake'
+import { completePosition, sameCompany } from '../../src/lib/intake'
 
 /* The shapes a batch review returns, and the small helpers gatherBatch
    (batch.ts) reads a drop with. Split from batch.ts on 21 Nov, when it
@@ -172,7 +172,13 @@ export const isImage = (i: Doc<'intakes'>) =>
 
 /* What a broker's screens in one drop show together: Trading 212 puts
    the positions on one screen and the cash on another (3 Oct). */
-export function mergedHoldings(list: ReadonlyArray<Doc<'intakes'>>) {
+export function mergedHoldings(
+  list: ReadonlyArray<Doc<'intakes'>>,
+  /* What the account holds already: a row read with no listing, or with
+     another listing of the same fund, is the held one (7 Dec: a delisted
+     share, and a fund read under another exchange's ticker). */
+  held: ReadonlyArray<Held> = [],
+) {
   const screens = list.filter((i) => i.kind === 'holdings')
   if (screens.length === 0) return null
   /* Two scrolls of one list overlap (3 Oct: IMG_9239 and IMG_9250 both
@@ -196,12 +202,14 @@ export function mergedHoldings(list: ReadonlyArray<Doc<'intakes'>>) {
     const c = completePosition(p, p.todayPriceEur)
     /* -1: no listing's price fits what the screen printed — asked, not
        filed under the first search hit. */
-    const pick =
+    const read =
       p.preferred === undefined
         ? p.candidates.at(0)
         : p.preferred >= 0
           ? p.candidates[p.preferred]
           : undefined
+    const mine = heldAs(p, read, held)
+    const pick = mine ?? read
     const paid =
       p.valueEur !== undefined &&
       p.changePct !== undefined &&
@@ -225,26 +233,70 @@ export function mergedHoldings(list: ReadonlyArray<Doc<'intakes'>>) {
   const totals = screens.flatMap((i) =>
     i.totalEur === undefined ? [] : [i.totalEur],
   )
-  const total = totals.length ? Math.max(...totals) : undefined
+  /* A statement in two currencies prints a total for each part
+     (Revolut's USD page and EUR page, 7 Dec): neither is the account's. */
+  const parts = screens.some(
+    (i) => new Set((i.cashLines ?? []).map((l) => l.currency)).size > 1,
+  )
+  const total = totals.length && !parts ? Math.max(...totals) : undefined
+  /* Worth now: as printed, else its shares at today's fetched price
+     (a dollar row has no euro value printed). */
+  const worth = (p: (typeof positions)[number]) =>
+    p.valueEur ??
+    (p.shares !== undefined && p.todayPriceEur !== undefined
+      ? p.shares * p.todayPriceEur
+      : 0)
   return {
     screens,
     rows,
     cashEur: cash ?? null,
     totalEur: total ?? null,
-    /* Each position as printed, for the check against the total. */
-    values: positions.map((p) => p.valueEur),
-    lines: positions.map((p) => {
-      const c = p.candidates.at(p.preferred ?? 0)
+    /* Each position's worth, for the check against the total: a dollar
+       row's from today's price (no total is checked for those files). */
+    values: positions.map((p) => {
+      const w = worth(p)
+      return p.valueEur ?? (w > 0 ? Math.round(w * 100) / 100 : undefined)
+    }),
+    /* Under the ticker it is saved as: the held one when it matched. */
+    lines: positions.map((p, i) => {
+      const c = rows[i]?.candidate ?? p.candidates.at(p.preferred ?? 0)
+      const w = worth(p)
       return {
         name: p.name,
         symbol: c?.symbol ?? null,
         type: c?.type ?? null,
-        valueEur: p.valueEur ?? null,
+        valueEur: p.valueEur ?? (w > 0 ? Math.round(w * 100) / 100 : null),
       }
     }),
     investedEur:
-      Math.round(positions.reduce((t, p) => t + (p.valueEur ?? 0), 0) * 100) /
-      100,
+      Math.round(positions.reduce((t, p) => t + worth(p), 0) * 100) / 100,
     missing: rows.filter((r) => r === null).length,
   }
+}
+
+type Held = {
+  symbol: string
+  name: string
+  exchange: string
+  type: string
+  isin?: string
+}
+
+/* The held listing a read row is: same ticker, else same ISIN or company
+   name — never a guess between two. */
+function heldAs(
+  p: { name: string; isin?: string },
+  read: { symbol: string } | undefined,
+  held: ReadonlyArray<Held>,
+) {
+  if (held.length === 0) return undefined
+  if (
+    read &&
+    held.some((h) => tickerBase(h.symbol) === tickerBase(read.symbol))
+  )
+    return undefined
+  const k = sameCompany({ name: p.name, isin: p.isin }, held)
+  if (k < 0) return undefined
+  const h = held[k]
+  return { symbol: h.symbol, name: h.name, exchange: h.exchange, type: h.type }
 }

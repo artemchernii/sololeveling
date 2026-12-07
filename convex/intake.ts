@@ -6,10 +6,15 @@ import { fileNotice } from './fileNotice'
 import { fileTrade, fileTrades } from './fileTrades'
 import { findFor } from './recurring'
 import { leftKey, notSaved } from './sharesCheck'
-import { euroRateAt } from './money'
+import { cashInEuros } from './money'
 import { countHistorySaved } from './files/historySaved'
 import { isCodeReader } from '../src/lib/readers'
-import { inStatement, tradedAs, tradedInstruments } from './holdingsKnown'
+import {
+  heldInstruments,
+  inStatement,
+  tradedAs,
+  tradedInstruments,
+} from './holdingsKnown'
 import { holdingsTotal } from '../src/lib/holdingsTotal'
 import { internal } from './_generated/api'
 import { internalMutation, internalQuery, query } from './_generated/server'
@@ -1951,14 +1956,26 @@ export const applyStep = internalMutation({
           i.kind === 'holdings' &&
           headingFor(i, accounts) === accountId,
       )
-    const waiting = all.filter(
-      (i) =>
-        i.status === 'ready' &&
-        (i.kind === 'transactions' ||
-          i.kind === 'trades' ||
-          (i.kind === 'holdings' &&
-            mergedHoldings(screensOf(headingFor(i, accounts)))?.missing === 0)),
-    )
+    /* What each account holds, to complete a row read with no listing. */
+    const heldBy = new Map<
+      Id<'accounts'>,
+      Awaited<ReturnType<typeof heldInstruments>>
+    >()
+    for (const i of all) {
+      const a = headingFor(i, accounts)
+      if (i.kind === 'holdings' && a !== null && !heldBy.has(a))
+        heldBy.set(a, await heldInstruments(ctx, ownerId, a))
+    }
+    const waiting = all.filter((i) => {
+      if (i.status !== 'ready') return false
+      if (i.kind === 'transactions' || i.kind === 'trades') return true
+      if (i.kind !== 'holdings') return false
+      const a = headingFor(i, accounts)
+      return (
+        mergedHoldings(screensOf(a), a ? (heldBy.get(a) ?? []) : [])
+          ?.missing === 0
+      )
+    })
     const next = applyOrder(
       waiting
         .map((i) => {
@@ -2127,7 +2144,10 @@ export const applyOne = internalMutation({
           i.kind === 'holdings' &&
           headingFor(i, accounts) === account._id,
       )
-      const merged = mergedHoldings(screens)
+      const merged = mergedHoldings(
+        screens,
+        await heldInstruments(ctx, ownerId, account._id),
+      )
       if (merged === null || merged.missing > 0) return 0
       /* Positions the account's trades hold already are not saved again
          (19 Oct): from such a screen only the cash is new — unless it is
@@ -2408,37 +2428,6 @@ async function dropMisplaced(
     .take(200))
     if (h.accountId === accountId && h.importId !== undefined)
       await ctx.db.delete(h._id)
-}
-
-/* The broker's cash from a file that printed it per currency (22 Nov:
-   Revolut's statement, a USD part and a EUR part — one cash_eur kept
-   the euros and the dollars were gone). Each line in euros at the
-   stored ECB rate of the file's day (source 4); undefined when no file
-   printed lines, null when a rate is missing — then no cash is saved,
-   never a part of it. */
-async function cashInEuros(
-  ctx: MutationCtx,
-  ownerId: string,
-  screens: ReadonlyArray<Doc<'intakes'>>,
-): Promise<number | null | undefined> {
-  const screen = screens.find((i) => (i.cashLines ?? []).length > 0)
-  if (screen === undefined) return undefined
-  let cents = 0
-  for (const l of screen.cashLines ?? []) {
-    let rate: number
-    try {
-      rate = await euroRateAt(
-        ctx,
-        ownerId,
-        l.currency,
-        screen.readAt ?? screen._creationTime,
-      )
-    } catch {
-      return null
-    }
-    cents += Math.round(l.amount * rate * 100)
-  }
-  return cents / 100
 }
 
 /* A statement read as its orders that also printed its cash (22 Nov:

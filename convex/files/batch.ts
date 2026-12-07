@@ -15,7 +15,8 @@ import { accountCheck, balanceIsNews } from '../rowBalance'
 import { mergeHistories } from '../../src/lib/sharesCheck'
 import { sharesFor, sharesView } from '../sharesCheck'
 import { totalStops, totalView } from '../holdingsTotal'
-import { knownCount } from '../holdingsKnown'
+import { heldInstruments, knownCount } from '../holdingsKnown'
+import { cashInEuros } from '../money'
 import { forDrop } from '../transferMatch'
 import type { DropRow, Transfer } from '../transferMatch'
 import type { QueryCtx } from '../_generated/server'
@@ -392,7 +393,17 @@ export async function gatherBatch(
       }
       return true
     })
-    const held = mergedHoldings(g.list)
+    const mine = accountId ? await heldInstruments(ctx, ownerId, accountId) : []
+    const held = mergedHoldings(g.list, mine)
+    /* Cash printed per currency, in euros at the file's day's rate (7
+       Dec: the check showed the EUR part alone, the save took both). */
+    const lines = held
+      ? await cashInEuros(
+          ctx,
+          ownerId,
+          g.list.filter((i) => i.kind === 'holdings'),
+        )
+      : undefined
     if (accountId && !leftOut) {
       for (const c of cover)
         if (c.state === 'hole')
@@ -501,7 +512,7 @@ export async function gatherBatch(
         ? {
             positions: held.rows.length,
             investedEur: held.investedEur,
-            cashEur: held.cashEur,
+            cashEur: lines ?? held.cashEur,
             totalEur: held.totalEur,
             complete: held.missing === 0,
             total: total ?? totalView(held, accountId, b.dismissed, known),

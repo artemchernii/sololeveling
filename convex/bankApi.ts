@@ -126,6 +126,12 @@ export function real(appId: string, pem: string, redirect: string): BankApi {
         ? (json as Record<string, unknown>)
         : {}
     if (REFUSED_STATUS.includes(res.status)) throw new ConvexError(BANK_REFUSED)
+    /* The account the approval named is gone at the bank (7 Dec: Trade
+       Republic answered "Account not found" for ten days and the card kept
+       its old day with no word). Like a refusal, only a new approval
+       brings it back. */
+    if (!res.ok && /account not found/i.test(text(data.message) ?? ''))
+      throw new ConvexError(BANK_REFUSED)
     if (!res.ok) {
       /* The bank's own reason, when it gave one; never the request. */
       throw new ConvexError(

@@ -63,11 +63,11 @@ describe('a trade file kept as a history, with its shares check', () => {
     trades: Array.from({ length: trades }, () => ({ crypto: false })),
     splits: Array.from({ length: splits }, () => ({})),
   })
-  /* 6 Dec: his 2026 Trading 212 file read 281 trades and no split (the
-     reverse split left out), went to the short list, and its 2025 file
-     was checked alone against the account — 492 to save. */
+  /* 6 Dec: his newer Trading 212 file read under the short list's limit
+     and no split (the reverse split left out), went to the short list,
+     and his older file was checked alone against the account. */
   test('a Trading 212 history is a history however short', () => {
-    expect(keptAsHistory(reading(281), true)).toBe(true)
+    expect(keptAsHistory(reading(250), true)).toBe(true)
     expect(keptAsHistory(reading(3), true)).toBe(true)
   })
   test('another file: a long list or a split', () => {

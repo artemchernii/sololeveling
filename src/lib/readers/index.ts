@@ -73,9 +73,9 @@ export const TRADES_INLINE = 300
 /**
  * A trade file read as a history — kept row by row, checked company by
  * company against the account's shares — or as a short list. A Trading
- * 212 history is always a history (6 Dec: his 2026 file read 281 trades
- * and no split, went to the short list, and his 2025 file was checked
- * alone against the account). Coins stay in the list: a history row has
+ * 212 history is always a history (6 Dec: his newer file read under the
+ * short list's limit with no split, went to the short list, and his older
+ * file was checked alone against the account). Coins stay in the list: a history row has
  * no place for a coin's fee.
  */
 export function keptAsHistory(

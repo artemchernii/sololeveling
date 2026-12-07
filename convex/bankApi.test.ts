@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { real, signToken } from './bankApi'
+import { isRefused, real, signToken } from './bankApi'
 
 const NOON = new Date(2026, 9, 11, 12).getTime()
 
@@ -157,3 +157,20 @@ test('the session asked again when its ids come late; no currency kept as blank'
   expect(read.accounts).toEqual([{ uid: 'x', currency: '' }])
   expect(asked).toBe(2)
 }, 10_000)
+
+/* 7 Dec: the bank answered "Account not found" for an approved account,
+   not as a 404, and the card kept its old day with no word. */
+test('an account gone at the bank is a refusal: only a new approval brings it back', async () => {
+  const { pem } = await newPair()
+  vi.stubGlobal(
+    'fetch',
+    async () =>
+      new Response(JSON.stringify({ message: 'Account not found' }), {
+        status: 422,
+      }),
+  )
+  const err = await real('app', pem, 'https://x/cb')
+    .balances('gone')
+    .catch((e: unknown) => e)
+  expect(isRefused(err)).toBe(true)
+})

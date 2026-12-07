@@ -377,7 +377,11 @@ async function readWithModel(
       })
       continue
     }
-    let { candidates, preferred } = await tickers.find(p.name, p.isin, symbol)
+    /* A metal's statement (7 Dec): its code is the metal, never a search
+       hit — XAU is not a share. */
+    let { candidates, preferred } =
+      metalTicker(symbol || p.name) ??
+      (await tickers.find(p.name, p.isin, symbol))
     let today: { priceEur: number; asOf: number } | null = null
     const printedEur =
       p.valueEur !== undefined && p.shares !== undefined && p.shares > 0

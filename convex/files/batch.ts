@@ -394,16 +394,20 @@ export async function gatherBatch(
       return true
     })
     const mine = accountId ? await heldInstruments(ctx, ownerId, accountId) : []
-    const held = mergedHoldings(g.list, mine)
+    const merged = mergedHoldings(g.list, mine)
     /* Cash printed per currency, in euros at the file's day's rate (7
        Dec: the check showed the EUR part alone, the save took both). */
-    const lines = held
+    const lines = merged
       ? await cashInEuros(
           ctx,
           ownerId,
           g.list.filter((i) => i.kind === 'holdings'),
         )
       : undefined
+    const held = merged && {
+      ...merged,
+      cashEur: lines ?? merged.cashEur,
+    }
     if (accountId && !leftOut) {
       for (const c of cover)
         if (c.state === 'hole')
@@ -512,7 +516,7 @@ export async function gatherBatch(
         ? {
             positions: held.rows.length,
             investedEur: held.investedEur,
-            cashEur: lines ?? held.cashEur,
+            cashEur: held.cashEur,
             totalEur: held.totalEur,
             complete: held.missing === 0,
             total: total ?? totalView(held, accountId, b.dismissed, known),

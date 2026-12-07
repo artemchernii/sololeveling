@@ -251,15 +251,21 @@ export function mergedHoldings(
     rows,
     cashEur: cash ?? null,
     totalEur: total ?? null,
-    /* Each position as printed, for the check against the total. */
-    values: positions.map((p) => p.valueEur),
-    lines: positions.map((p) => {
-      const c = p.candidates.at(p.preferred ?? 0)
+    /* Each position's worth, for the check against the total: a dollar
+       row's from today's price (no total is checked for those files). */
+    values: positions.map((p) => {
+      const w = worth(p)
+      return p.valueEur ?? (w > 0 ? Math.round(w * 100) / 100 : undefined)
+    }),
+    /* Under the ticker it is saved as: the held one when it matched. */
+    lines: positions.map((p, i) => {
+      const c = rows[i]?.candidate ?? p.candidates.at(p.preferred ?? 0)
+      const w = worth(p)
       return {
         name: p.name,
         symbol: c?.symbol ?? null,
         type: c?.type ?? null,
-        valueEur: p.valueEur ?? null,
+        valueEur: p.valueEur ?? (w > 0 ? Math.round(w * 100) / 100 : null),
       }
     }),
     investedEur:

@@ -335,7 +335,7 @@ export function BulkReview({
             onClick={() => setSure(true)}
             className={PILL_QUIET}
           >
-            start over
+            discard
           </button>
         )}
         <button

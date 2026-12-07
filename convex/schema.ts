@@ -1443,6 +1443,9 @@ export default defineSchema({
     /* A trade history too long for this row (his Revolut export: 3,595
        trades since 2020) lives in intakeTrades; this says how many. */
     historyTrades: v.optional(v.number()),
+    /* Of those, rows the account has saved already (7 Dec), counted
+       once when read: src/lib/savedTwins.ts. */
+    historySaved: v.optional(v.number()),
     historyTickers: v.optional(v.number()),
     /* Each name in the history matched to a ticker once (9 Oct) — a few
        dozen, not one per row. A name with no candidates is left out. */

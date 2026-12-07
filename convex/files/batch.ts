@@ -217,6 +217,7 @@ export async function gatherBatch(
     let newRows = 0
     let hadRows = 0
     let trades = 0
+    let tradesSaved = 0
     const adds: Array<number> = []
     const ledger: Array<{ occurredAt: number; amount: number }> = had.map(
       (l) => ({ occurredAt: l.occurredAt, amount: signedLog(l) }),
@@ -241,6 +242,7 @@ export async function gatherBatch(
         if (!printed || i.balance.asOf > printed.asOf) printed = i.balance
       }
       trades += (i.trades?.length ?? 0) + (i.historyTrades ?? 0)
+      tradesSaved += i.historySaved ?? 0
       if (i.kind === 'transactions') orders.push(...(i.trades ?? []))
       for (const t of i.trades ?? []) adds.push(t.occurredAt)
       const r = reviews.get(i._id)
@@ -477,6 +479,7 @@ export async function gatherBatch(
         /* A broker screenshot that does not reach its own total. */
         (total !== null && !leftOut && totalStops(total)),
       trades,
+      tradesSaved,
       shares: await (async () => {
         /* Every history of the account at once (6 Dec): two 12-month
            exports are one history, never two checks. */

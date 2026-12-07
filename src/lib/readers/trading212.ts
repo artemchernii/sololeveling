@@ -10,7 +10,8 @@ import type { ReadTrade } from '../intake'
    A price is in the company's money (USD, GBP, EUR); the file's own
    "Exchange rate" turns it into the account's (price ÷ rate), so a buy
    is saved for what the account paid — shares × price + its conversion
-   fee is the file's Total. Some exports have no Notes column, some a
+   fee is the file's Total. A split is the change in shares, fewer
+   after a reverse split. Some exports have no Notes column, some a
    "Total (Account CCY)": columns are found by name. */
 
 export const T212_INSTITUTION = 'Trading 212'
@@ -139,13 +140,10 @@ export function readTrading212(
       skip('stock split')
       continue
     }
+    /* The change in shares: fewer after a reverse split (7 Dec: his
+       −3x short, left out, made the file sum the old shares). */
     const added = round(s.open - s.close, 8)
-    /* Fewer shares after: a split row only ever adds, so a reverse
-       split is left out and said, not saved as a guess. */
-    if (added <= 0) {
-      skip('stock split · reverse')
-      continue
-    }
+    if (added === 0) continue
     out.splits.push({ occurredAt: s.occurredAt, name: s.name, shares: added })
   }
   out.tickers = tickers.size

@@ -60,12 +60,15 @@ describe('Trading 212 history CSV', () => {
     expect(gbp.currency).toBe('EUR')
   })
 
-  test('a split is the shares it added; a reverse split is left out, said', () => {
+  /* 7 Dec: his reverse split left out made the company's file sum the
+     old shares while the account held none. */
+  test('a split is the change in shares: up, or down for a reverse split', () => {
     const r = read([HEAD, ...ROWS].join('\n'))
-    expect(r.splits).toEqual([
-      { occurredAt: r.splits[0].occurredAt, name: 'Epsilon Inc', shares: 30 },
+    expect(r.splits.map((s) => [s.name, s.shares])).toEqual([
+      ['Epsilon Inc', 30],
+      ['Phi Inc', -299],
     ])
-    expect(r.skipped['stock split · reverse']).toBe(1)
+    expect(r.skipped).not.toHaveProperty('stock split · reverse')
   })
 
   test('dividends, deposits and fees are left out, counted by their action', () => {

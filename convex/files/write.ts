@@ -436,8 +436,14 @@ export async function writeTrades(
        less the fee's share of the value. */
     const shares =
       t.crypto && t.side === 'buy' ? sharesIn({ ...t, side: 'buy' }) : t.shares
+    /* A split is the change in shares — fewer after a reverse split
+       (7 Dec), saved at €0 so what they cost stays. */
     if (free) {
-      if (!(shares > 0)) throw new ConvexError('That needs a number of shares.')
+      const counted =
+        t.side === 'split'
+          ? Number.isFinite(shares) && shares !== 0
+          : shares > 0
+      if (!counted) throw new ConvexError('That needs a number of shares.')
     } else checkTrade(shares, priceEur)
     /* A file that prints only the ticker (22 Nov: Revolut's "VGWE", his
        VGWE.DE saved with no ISIN) is the held listing of that ticker —
